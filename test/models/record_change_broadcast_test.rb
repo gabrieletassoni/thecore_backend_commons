@@ -3,12 +3,9 @@ require "bcrypt"
 
 # Record changes on the "messages" room (ActivityLogChannel), host Odoo #6340: off unless the
 # installation turns on action_cable.broadcast_record_changes, and the message never carries the
-# record. PushSubscriber has BaseApplicationRecordConcern in production (eager load); with the test
-# env's lazy loading it may not, so it gets the concern here exactly as production does.
+# record. PushSubscriber has BaseApplicationRecordConcern like every model (DefaultModuleRegistry).
 class RecordChangeBroadcastTest < ActiveSupport::TestCase
   include ActionCable::TestHelper
-
-  PushSubscriber.include(BaseApplicationRecordConcern) unless PushSubscriber.include?(BaseApplicationRecordConcern)
 
   ROOM = "messages"
 

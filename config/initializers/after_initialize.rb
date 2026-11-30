@@ -3,11 +3,7 @@ Rails.application.configure do
     Integer.send(:include, FixnumConcern)
     String.send(:include, StringConcern)
     ApplicationCable::Connection.send(:include, CableConnectionConcern)
-    # ApplicationRecord.send(:include, ApplicationRecordConcern)
-    ApplicationRecord.subclasses.each do |d|
-      d.send(:include, BaseApplicationRecordConcern) unless d.name.start_with?("ActiveStorage::", "ActionText::")
-    end
-
-    User.send(:include, ThecoreBackendCommonsUserConcern)
+    # BaseApplicationRecordConcern and ThecoreBackendCommonsUserConcern are applied to each model as
+    # it is defined: see ThecoreBackendCommons::Engine ("thecore_backend_commons.default_modules").
   end
 end

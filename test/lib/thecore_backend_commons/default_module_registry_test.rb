@@ -239,6 +239,23 @@ module ThecoreBackendCommons
       assert DefaultModuleRegistry.registered?(mod)
     end
 
+    test "apply_to with only: applies just that registered module, honouring its applies_to" do
+      # Both classes exist before the modules are registered, like a model defined before the hook.
+      target = ThecoreBackendCommons.anon_model(ApplicationRecord, :OnlyTargetModel)
+      non_target = ThecoreBackendCommons.anon_model(ApplicationRecord, :OnlyNonTargetModel)
+      wanted = Module.new
+      other = Module.new
+      DefaultModuleRegistry.register(wanted, applies_to: ->(klass) { klass.name == "ThecoreBackendCommons::OnlyTargetModel" })
+      DefaultModuleRegistry.register(other, applies_to: ->(klass) { klass.name.to_s.start_with?("ThecoreBackendCommons::Only") })
+
+      DefaultModuleRegistry.apply_to(target, only: wanted)
+      DefaultModuleRegistry.apply_to(non_target, only: wanted)
+
+      assert target.include?(wanted)
+      assert_not target.include?(other)
+      assert_not non_target.include?(wanted)
+    end
+
     test "apply_to returns the class it was given" do
       klass = ThecoreBackendCommons.anon_model(ApplicationRecord, :ApplyToReturnValueModel)
       assert_equal klass, DefaultModuleRegistry.apply_to(klass)

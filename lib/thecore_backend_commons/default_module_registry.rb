@@ -83,10 +83,16 @@ module ThecoreBackendCommons
       # Called automatically by `InheritedHook` -- only call directly from
       # application/test code that needs to (re-)apply defaults to a class
       # defined before the registry/hook was set up.
-      def apply_to(klass)
+      #
+      # +only+ restricts it to one registered module: for a class defined
+      # before the hook existed, a gem applies its own module after the class
+      # body without re-running other gems' defaults there (one that assigns
+      # json_attrs without merging would wipe the model's own).
+      def apply_to(klass, only: nil)
         return klass if klass.abstract_class?
 
         entries.each do |entry|
+          next if only && !entry.mod.equal?(only)
           next unless entry.applies_to.call(klass)
           next if klass.include?(entry.mod)
 
