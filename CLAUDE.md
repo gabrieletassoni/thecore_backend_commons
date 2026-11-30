@@ -7,7 +7,7 @@ It is the generic base gem the rest of the ecosystem depends on (`model_driven_a
 
 ```
 lib/thecore_backend_commons.rb   entry point: requires web-push, roo/roo-xls, smart_merge, JobFailurePolicy, DiscardedJobLogger
-lib/thecore_backend_commons/     SmtpConfig, SmtpTester, PushNotificationService, DefaultModuleRegistry, JobFailurePolicy, DiscardedJobLogger
+lib/thecore_backend_commons/     SmtpConfig, SmtpTester, PushNotificationService, DefaultModuleRegistry, ActivityLog, JobFailurePolicy, DiscardedJobLogger
 app/models/                      PushSubscriber, PushMessage, concerns/time_zone_aware.rb
 app/channels/                    ActivityLogChannel, PushNotificationChannel
 app/jobs/                        PushDispatchJob
@@ -15,6 +15,7 @@ app/mailers/concerns/            SmtpDeliverable
 config/initializers/             application_config.rb (framework-imposed config), sidekiq.rb, concern_cable_connection.rb, default_module_registry.rb
 db/migrate/                      push_subscribers / push_messages migrations
 test/dummy/                      PostgreSQL dummy app
+docs/frontend/action-cable.md    contract for frontend developers (connecting, channels, messages)
 docs/adr/  GLOSSARY.md  docs/agents/
 ```
 
@@ -24,7 +25,7 @@ docs/adr/  GLOSSARY.md  docs/agents/
 | --- | --- |
 | Entry point, lib modules, mailer concerns, SMTP settings | `docs/agents/architecture.md` |
 | Web Push: PushSubscriber/PushMessage, PushNotificationChannel, PushDispatchJob, PushNotificationService, VAPID, migrations | `docs/agents/web-push.md` |
-| ActivityLogChannel, WebSocket connection authentication (JWT, m2m token) | `docs/agents/action-cable.md` |
+| ActivityLogChannel and record-change messages (`ActivityLog`), WebSocket connection authentication (JWT, m2m token) | `docs/agents/action-cable.md`; frontend contract: `docs/frontend/action-cable.md` |
 | `TimeZoneAware` (`time_zone_aware` DSL) | `docs/agents/time-zone-aware.md` |
 | `DefaultModuleRegistry` (default modules on every `ApplicationRecord` subclass) | `docs/agents/default-module-registry.md` |
 | Framework-imposed host config, Sidekiq, no job retries, death handlers | `docs/agents/background-jobs.md` |
@@ -66,6 +67,7 @@ No need to unset `DATABASE_URL`: the dummy app's `config/boot.rb` rewrites its d
 - Job retries: off by default. An invalid `THECORE_JOB_RETRIES`/`THECORE_FAILED_JOBS_KEPT` must refuse to boot; `0` retries is `retry: false`, never `retry: 0`. Death handlers never log job arguments. Prefer `sidekiq_options retry: N` over ActiveJob's `retry_on` (`docs/agents/background-jobs.md`).
 - `DefaultModuleRegistry` is installed from `config.to_prepare`, **not** `config.after_initialize` (which would miss eager-loaded subclasses in production).
 - The WebSocket JWT signature is always verified (`docs/agents/action-cable.md`).
+- **A record-change message never carries a record or any attribute value**, and record-change messages stay off unless `action_cable.broadcast_record_changes` is on: the `messages` room has no per-user authorization (`docs/agents/action-cable.md`). Any change to a channel or message updates `docs/frontend/action-cable.md`.
 - **Regenerating VAPID keys invalidates all existing PushSubscribers** — browsers must re-subscribe.
 - Consuming gems' dummy apps stub `config.assets`; do **not** add a real `sprockets-rails` dependency for it.
 - Secret scanning push protection: if it fires on a real secret, remove it from the commit and rotate the secret; never bypass it.

@@ -22,3 +22,8 @@ unless ThecoreSettings::Setting.where(ns: :vapid, key: :public_key).where.not(ra
 end
 Thecore::Seed.save_setting :vapid, :contact_email, "" unless ThecoreSettings::Setting.where(ns: :vapid, key: :contact_email).exists?
 Thecore::Seed.save_setting :vapid, :max_messages_per_subscriber, "500" unless ThecoreSettings::Setting.where(ns: :vapid, key: :max_messages_per_subscriber).exists?
+puts "Loading ThecoreBackendCommons Action Cable config"
+# Record-change notifications on the "messages" room (ActivityLogChannel): off unless an admin sets
+# it to "true". save_setting writes only when the value is blank, so an admin's choice survives
+# every deploy. See docs/frontend/action-cable.md.
+Thecore::Seed.save_setting :action_cable, :broadcast_record_changes, "false"

@@ -44,25 +44,32 @@ module BaseApplicationRecordConcern
     end
   end
 
+  # Record-change notifications (ThecoreBackendCommons::ActivityLog): off unless the installation
+  # turns them on, and never carrying the record itself.
+  # Validation runs before any transaction callback knows the action: a new record is a create,
+  # anything else an update (a destroy is never validated).
   def validation_ko
-    ActionCable.server.broadcast("messages", build_message(false, false, self.errors.full_messages.uniq)) if self.errors.any? && !is_model_forbidden
+    return unless errors.any?
+
+    broadcast_record_change(action: new_record? ? :create : :update, success: false, valid: false, errors: errors.full_messages.uniq)
   end
 
   def message_ok
-    ActionCable.server.broadcast("messages", build_message(true, true, [])) unless is_model_forbidden
+    broadcast_record_change(action: detect_action, success: true, valid: true, errors: [])
   end
 
   def message_ko
-    ActionCable.server.broadcast("messages", build_message(false, true, [])) unless is_model_forbidden
+    broadcast_record_change(action: detect_action, success: false, valid: true, errors: [])
   end
 
-  def is_model_forbidden
-    Rails.logger.debug("Checking if model #{self.class.name} is forbidden for ActionCable messages")
+  def broadcast_record_change(**outcome)
+    return if broadcast_excluded_model?
+
+    ThecoreBackendCommons::ActivityLog.broadcast(self, **outcome)
+  end
+
+  def broadcast_excluded_model?
     ["User", "Role"].include?(self.class.name)
-  end
-
-  def build_message(success, valid, errors)
-    { topic: :record, action: detect_action, class: self.class.name, success: success, valid: valid, errors: errors, record: self }
   end
 
   def detect_action
