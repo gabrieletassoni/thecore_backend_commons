@@ -130,6 +130,9 @@ changed, maybe check", not as "this concerns you":
 - debounce: one save can produce several messages, and an import can produce thousands; refresh at
   most once per short interval;
 - `success: false` with `valid: true` means the change was rolled back: there is nothing new to read.
+- Messages are best-effort: if the backend cannot send one (e.g. Redis unreachable) the change still
+  happens and the message is simply lost, and nothing is replayed after a reconnect. After a
+  reconnection, reload what the screen shows instead of relying on having seen every message.
 
 ### Connection check
 

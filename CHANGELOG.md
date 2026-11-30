@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.13.1] - 2026-11-30
+
+### Fixed
+- **A record-change message that cannot be sent no longer fails the save, destroy or validation that triggered it** (#6). Until now an exception from Action Cable (adapter missing, Redis down or unreachable) reached the caller after the transaction had committed: the record was saved or deleted but the request failed, and code after the `save`/`destroy` never ran. `ThecoreBackendCommons::ActivityLog.broadcast` now logs it (model, id, exception class) and reports it to `Rails.error` as handled.
+
 ## [3.13.0] - 2026-11-30
 
 ### Changed
