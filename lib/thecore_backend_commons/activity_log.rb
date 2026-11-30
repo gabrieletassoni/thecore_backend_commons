@@ -59,10 +59,19 @@ module ThecoreBackendCommons
         }
       end
 
+      # Sends the message when broadcasting is on. A failure to send (adapter missing, Redis down, …)
+      # is logged and reported to Rails.error, never raised: the change it announces is already done,
+      # and raising here would turn a committed save or destroy into an error (GitHub #6).
       def broadcast(record, **outcome)
         return unless enabled?
 
         ActionCable.server.broadcast(ROOM, message(record, **outcome))
+      rescue StandardError => e
+        context = { model: record.class.name, id: record.id }
+        Rails.logger.error(
+          "[ActivityLog] record-change message not sent for #{context[:model]}##{context[:id].inspect}: #{e.class}: #{e.message}"
+        )
+        Rails.error.report(e, handled: true, context: context)
       end
 
       private

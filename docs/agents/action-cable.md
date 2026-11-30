@@ -28,6 +28,12 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
   the record or any attribute**: the room has no per-user authorization, so clients read the data
   through the REST API, where CanCan applies. `validation_ko` reports `create` for a new record and
   `update` otherwise (transaction state is not known yet at validation).
+- **A message that cannot be sent never fails the change** (3.13.1, GitHub #6): `ActivityLog.broadcast`
+  rescues `StandardError` (adapter missing, Redis down, …), logs one error line with model, id and
+  exception class, and reports it with `Rails.error.report(e, handled: true, context: {model, id})`.
+  The change is already committed when `message_ok` runs; before, the exception reached the caller
+  (500 on a committed save/destroy, code after it skipped). Tests:
+  `test/models/record_change_broadcast_failure_test.rb`.
 - `ActivityLogChannel#receive` answers a `{namespace: "subscriptions"}` message to the sender only
   (`transmit`).
 - Tests: `test/models/record_change_broadcast_test.rb` (PushSubscriber with the concern, as in
