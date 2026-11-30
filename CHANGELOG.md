@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.13.0] - 2026-11-30
+
+### Changed
+- **Record-change messages are off by default** (`ActivityLogChannel`, `messages` room): an installation turns them on with the setting `action_cable.broadcast_record_changes` = `true` (seeded `false`). When off, `ActivityLogChannel` rejects subscriptions and the model callbacks send nothing.
+- **A record-change message no longer carries the record**: it is `{topic, action, class, id, success, valid, errors}`. Clients that need the data read it through the REST API, where each user's permissions apply. Anyone reading `message.record` must switch to a REST read before turning the messages on.
+- `ActivityLogChannel#receive` answers a client's `subscriptions` message to that client only, no longer to the whole room.
+
+### Fixed
+- A failed validation's record-change message reports `action` `create` (new record) or `update`; it reported `destroy`.
+
+### Added
+- `ThecoreBackendCommons::ActivityLog` (setting lookup cached for 60 seconds per process and forgotten at once in the process that saves the setting, message shape) and a frontend guide, `docs/frontend/action-cable.md`.
+
 ## [3.11.0] - 2026-11-24
 
 ### Changed

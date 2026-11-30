@@ -4,8 +4,37 @@
 
 ## Channels
 
-**`ActivityLogChannel`** (`app/channels/activity_log_channel.rb`):
-Streams from the `"messages"` room. Used by the frontend to receive real-time model change notifications.
+Frontend-facing contract (connecting, channels, message shapes, what changed in 3.13.0):
+`docs/frontend/action-cable.md`. Keep it accurate whenever a channel or a message changes.
+
+**`ActivityLogChannel`** (`app/channels/activity_log_channel.rb`) and **record-change messages**
+(`ThecoreBackendCommons::ActivityLog`, `lib/thecore_backend_commons/activity_log.rb`, 3.13.0):
+
+- **Off by default.** The ThecoreSettings value `action_cable.broadcast_record_changes` (seeded
+  `"false"` by `db/seeds.rb`; `save_setting` writes only a blank value, so an admin's `"true"`
+  survives deploys) turns it on; `true`/`1`/`yes`/`on`, case-insensitive. `ActivityLog.enabled?`
+  reads it at most once per `CACHE_SECONDS` (60) per process, so a save never pays a query for it.
+  Saving an `action_cable` setting forgets the cached value at once in the saving process
+  (`ActivityLog::SettingHook`, included into `ThecoreSettings::Setting` from
+  `config/initializers/activity_log.rb` in `to_prepare`, once); other processes (web workers,
+  Sidekiq) see it within a minute. `ActivityLog.reset!` forgets it by hand. A failed read counts as
+  off.
+- **Off:** `BaseApplicationRecordConcern`'s `message_ok` (`after_commit`), `message_ko`
+  (`after_rollback`) and `validation_ko` (`after_validation`) broadcast nothing, and
+  `ActivityLogChannel#subscribed` rejects the subscription.
+- **On:** the channel streams the `"messages"` room (`ActivityLog::ROOM`) to every authenticated
+  connection, and each change of a model other than `User`/`Role` sends
+  `ActivityLog.message`: `{topic: :record, action, class, id, success, valid, errors}`. **Never
+  the record or any attribute**: the room has no per-user authorization, so clients read the data
+  through the REST API, where CanCan applies. `validation_ko` reports `create` for a new record and
+  `update` otherwise (transaction state is not known yet at validation).
+- `ActivityLogChannel#receive` answers a `{namespace: "subscriptions"}` message to the sender only
+  (`transmit`).
+- Tests: `test/models/record_change_broadcast_test.rb` (PushSubscriber with the concern, as in
+  production: off/on, keys, no attribute values, failed validation, one settings query for many
+  saves, immediate effect of a setting change, User excluded) and
+  `test/channels/activity_log_channel_test.rb` (rejected when off, streams when on,
+  `receive` transmits only).
 
 ## Connection authentication (`config/initializers/concern_cable_connection.rb`)
 
@@ -21,9 +50,7 @@ key, key-rotation (`SECRET_KEY_BASE_PREVIOUS`) and single-session (`UsedToken`) 
 back to a signature-verifying `JWT.decode(token, secret, true, algorithm: "HS256")` when it isn't
 (this gem's dummy app has no `model_driven_api`, so the fallback is what the tests exercise). Before
 3.9.1 it decoded with verification disabled (`JWT.decode(m, key, false)`), so a token carrying any
-`user_id` but signed with an attacker-chosen key authenticated as that user — and since
-`ActivityLogChannel` streams every model change over the shared `"messages"` room, that was a full
-cross-user read bypass. `test/channels/application_cable/connection_test.rb` covers a valid token,
+`user_id` but signed with an attacker-chosen key authenticated as that user. `test/channels/application_cable/connection_test.rb` covers a valid token,
 a forged-signature token, an `alg=none` token, a missing token, and a validly-signed token for an
 unknown user. The dummy `users` table has no `encrypted_access_token` (that column comes from
 thecore-spot-overrides, above this gem), so the default run covers a host without m2m tokens; the

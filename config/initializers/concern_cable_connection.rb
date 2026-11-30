@@ -34,8 +34,7 @@ module CableConnectionConcern
 
       # JWT: the signature MUST be verified, exactly like every REST request. Decoding with the
       # verification disabled (the previous behaviour) let a forged token carrying an arbitrary
-      # user_id authenticate as any user over the WebSocket — and ActivityLogChannel streams every
-      # record change, so that was a full read bypass. See docs/adr and the issue tracker.
+      # user_id authenticate as any user over the WebSocket. See docs/adr and the issue tracker.
       body = decode_verified_jwt(m)
       jwt_user = User.find_by(id: body[:user_id]) if body && body[:user_id]
       return active_or_reject(jwt_user) if jwt_user

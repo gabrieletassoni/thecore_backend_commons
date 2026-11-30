@@ -2,6 +2,20 @@ This is part of [Thecore framework](https://github.com/gabrieletassoni/thecore/t
 
 ---
 
+## Real-time messages (Action Cable): guide for frontend developers
+
+**[docs/frontend/action-cable.md](docs/frontend/action-cable.md)** is the contract for frontends: how
+to connect to `/cable` with the JWT, `PushNotificationChannel`, `ActivityLogChannel` and the shape of
+each message.
+
+Record-change messages (`ActivityLogChannel`, the `messages` room) are **off by default** since
+3.13.0: an installation turns them on with the setting `action_cable.broadcast_record_changes` =
+`true` (RailsAdmin → Settings). When on, a message says which record changed (`class`, `id`,
+`action`) and whether it succeeded, never the record's data: clients read the data through the REST
+API.
+
+---
+
 ## Web Push notifications (VAPID)
 
 Self-contained browser push notifications — no Firebase, no APNs, no third-party account required. The gem provides the server-side half: models, dispatch service, and ActionCable channel. The client integration guide (React + service worker) lives in the [`model_driven_api` README](../model_driven_api/README.md#web-push-vapid-from-a-react-client).
