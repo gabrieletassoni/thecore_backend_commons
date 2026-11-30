@@ -165,7 +165,9 @@ loads every model in production.
 
 Consumers today: `model_driven_api`'s `ModelDrivenApiDefaultJsonAttrs` (default `json_attrs`)
 and `thecore_ui_rails_admin`'s `ThecoreUiRailsAdminDefaultNavigationConcern` (default
-`navigation_label`/`navigation_icon`) — see their own READMEs for what each one does. A model
+`navigation_label`/`navigation_icon`) — see their own READMEs for what each one does — and,
+since 3.14.0, this gem's own `BaseApplicationRecordConcern` (every model) and
+`ThecoreBackendCommonsUserConcern` (`User`), registered after the other gems' defaults. A model
 that still needs custom behavior keeps (or adds) an explicit `Api::ModelName`/
 `RailsAdmin::ModelName` concern exactly as before; it simply runs *after* the default and
 overrides it. Full mechanics (idempotency, abstract/STI exclusion, `to_prepare` vs

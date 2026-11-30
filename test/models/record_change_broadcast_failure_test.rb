@@ -4,11 +4,8 @@ require "minitest/mock"
 
 # A record-change message that cannot be sent (Action Cable adapter missing, Redis down, …) must never
 # fail the save, destroy or validation that triggered it: the change is already committed by then
-# (GitHub #6). PushSubscriber gets BaseApplicationRecordConcern as in production (see
-# record_change_broadcast_test.rb).
+# (GitHub #6).
 class RecordChangeBroadcastFailureTest < ActiveSupport::TestCase
-  PushSubscriber.include(BaseApplicationRecordConcern) unless PushSubscriber.include?(BaseApplicationRecordConcern)
-
   # Stands for whatever the Action Cable adapter raises (Redis::CannotConnectError, a Gem::LoadError
   # for the adapter, …): this gem does not depend on redis.
   class BrokenCable < StandardError; end

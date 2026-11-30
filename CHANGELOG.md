@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.14.0] - 2026-11-30
+
+### Fixed
+- **`BaseApplicationRecordConcern` and `ThecoreBackendCommonsUserConcern` reach every model as it is defined** (#7), through `DefaultModuleRegistry`, instead of a post-boot scan of `ApplicationRecord.subclasses` that only reached the models already loaded. An app now behaves the same with or without eager loading: in development and in local test runs, models get rich content, assets, record-change messages and the default `json_attrs` methods, as they always did in production.
+
+### Changed (upgrade notes)
+- The two concerns are registered after every other gem's default modules (engine initializer `thecore_backend_commons.default_modules`), so they still merge on top of a default that sets `json_attrs` without merging (model_driven_api's). Models already defined during boot get them at once.
+- A model's own `Api::*` concern now runs after the defaults, not before: a concern that assigns `json_attrs` without merging (for instance `self.json_attrs = nil` from old generated templates) is no longer topped up with `assets_paths`/`rich_content_html`; the default methods come first in `methods`.
+- With `load_defaults` below 7.1 (reverse `after_commit` order), the concern's `after_commit` callbacks (`manage_assets`, `message_ok`) run after the model's own instead of before.
+- Local test suites of host apps now run every model with the concern even without `CI`/eager loading: run yours before upgrading.
+
+### Added
+- `DefaultModuleRegistry.apply_to(klass, only: mod)` applies just one registered module (honouring its `applies_to`): the catch-up for classes defined before the hook, without re-running other gems' defaults after a class body.
+
 ## [3.13.1] - 2026-11-30
 
 ### Fixed
