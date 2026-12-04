@@ -26,7 +26,9 @@ Gem::Specification.new do |spec|
   # 3.7: User#active_for_authentication? refuses a locked user; the ActionCable connection asks it
   # (Odoo #6051). Before it, Devise's default lets everyone in.
   spec.add_dependency "thecore_auth_commons", "~> 3.7"
-  spec.add_dependency "thecore_background_jobs", "~> 3.0"
+  # 3.1: Solid Queue runtime; the production queue adapter, the job failure policy and
+  # DiscardedJobLogger moved there from this gem (thecore ADR 0017, #10).
+  spec.add_dependency "thecore_background_jobs", "~> 3.1"
   spec.add_dependency "ostruct"
   # ThecoreBackendCommons.smart_merge (json_attrs composition), moved here from model_driven_api
   spec.add_dependency "deep_merge", "~> 1.2"

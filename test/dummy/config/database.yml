@@ -1,6 +1,7 @@
 # PostgreSQL only: every Thecore gem and host app targets Postgres exclusively (and uses
 # Postgres-specific SQL), so the dummy app never runs on SQLite. When DATABASE_URL is set,
-# config/boot.rb rewrites its database name to thecore_backend_commons_<env>.
+# config/boot.rb rewrites its database name to thecore_backend_commons_<env> (the test one comes from
+# THECORE_BACKEND_COMMONS_TEST_DB, so parallel runs, one per branch, use their own databases).
 default: &default
   adapter: postgresql
   encoding: unicode
@@ -16,7 +17,7 @@ development:
 
 test:
   <<: *default
-  database: thecore_backend_commons_test
+  database: <%= ENV.fetch("THECORE_BACKEND_COMMONS_TEST_DB", "thecore_backend_commons_test") %>
 
 production:
   <<: *default

@@ -1,18 +1,18 @@
 # CLAUDE.md — thecore_backend_commons
 
 Rails engine gem providing shared backend utilities for the Thecore ecosystem: ActionCable channels, SMTP helpers, application record concerns, and Web Push notification infrastructure.
-It is the generic base gem the rest of the ecosystem depends on (`model_driven_api`, `thecore_ui_rails_admin`, `mytask`, …), public on RubyGems: `.github/workflows/gempush.yml` runs the test suite (PostgreSQL 15, Ruby 3.3, JUnit report kept as the `junit` artifact) on every push and pull request on `release/3`; on a push its `publish` job runs only when the tests are green, and only for a version in `lib/*/version.rb` with no tag yet: it pushes the gem to RubyGems, then tags it and creates the GitHub release with the JUnit report attached. If a rerun finds the version already on RubyGems (the tag push failed after the gem push), it skips the push and creates the tag and the release. A red test never publishes. The CI test job also runs a Redis 7 service, so the Sidekiq server tests run instead of skipping.
+It is the generic base gem the rest of the ecosystem depends on (`model_driven_api`, `thecore_ui_rails_admin`, `mytask`, …), public on RubyGems: `.github/workflows/gempush.yml` runs the test suite (PostgreSQL 15, Ruby 3.3, JUnit report kept as the `junit` artifact) on every push and pull request on `release/3`; on a push its `publish` job runs only when the tests are green, and only for a version in `lib/*/version.rb` with no tag yet: it pushes the gem to RubyGems, then tags it and creates the GitHub release with the JUnit report attached. If a rerun finds the version already on RubyGems (the tag push failed after the gem push), it skips the push and creates the tag and the release. A red test never publishes.
 
 ## Where things are
 
 ```
-lib/thecore_backend_commons.rb   entry point: requires web-push, roo/roo-xls, smart_merge, JobFailurePolicy, DiscardedJobLogger
-lib/thecore_backend_commons/     SmtpConfig, SmtpTester, PushNotificationService, DefaultModuleRegistry, ActivityLog, JobFailurePolicy, DiscardedJobLogger
+lib/thecore_backend_commons.rb   entry point: requires web-push, roo/roo-xls, thecore_background_jobs, smart_merge
+lib/thecore_backend_commons/     SmtpConfig, SmtpTester, PushNotificationService, DefaultModuleRegistry, ActivityLog
 app/models/                      PushSubscriber, PushMessage, concerns/time_zone_aware.rb
 app/channels/                    ActivityLogChannel, PushNotificationChannel
 app/jobs/                        PushDispatchJob
 app/mailers/concerns/            SmtpDeliverable
-config/initializers/             application_config.rb (framework-imposed config), sidekiq.rb, concern_cable_connection.rb, default_module_registry.rb
+config/initializers/             application_config.rb (framework-imposed config), concern_cable_connection.rb, default_module_registry.rb
 db/migrate/                      push_subscribers / push_messages migrations
 test/dummy/                      PostgreSQL dummy app
 docs/frontend/action-cable.md    contract for frontend developers (connecting, channels, messages)
@@ -28,7 +28,7 @@ docs/adr/  GLOSSARY.md  docs/agents/
 | ActivityLogChannel and record-change messages (`ActivityLog`), WebSocket connection authentication (JWT, m2m token) | `docs/agents/action-cable.md`; frontend contract: `docs/frontend/action-cable.md` |
 | `TimeZoneAware` (`time_zone_aware` DSL) | `docs/agents/time-zone-aware.md` |
 | `DefaultModuleRegistry` (default modules on every `ApplicationRecord` subclass) | `docs/agents/default-module-registry.md` |
-| Framework-imposed host config, Sidekiq, no job retries, death handlers | `docs/agents/background-jobs.md` |
+| Framework-imposed host config; background jobs handed over to `thecore_background_jobs` | `docs/agents/background-jobs.md` |
 | ATOM isolation: what downstream gems inject, no upward references | `docs/agents/atom-isolation.md` |
 | Dummy app, test DB, stubs, `config.assets` convention for consumers | `docs/agents/test-infrastructure.md` |
 | CodeQL, secret scanning, Dependabot | `docs/agents/security-scanning.md` |
@@ -42,7 +42,9 @@ When behaviour changes, update `CLAUDE.md` or the `docs/agents/` file it points 
 # Run tests (from inside the submodule directory)
 BUNDLE_GEMFILE=Gemfile RAILS_ENV=test bundle exec ruby -Itest -Ilib test/models/push_subscriber_test.rb
 
-# Run all tests (as CI does; JUNIT_REPORT_DIR=tmp/junit also writes the JUnit XML)
+# Run all tests (as CI does; JUNIT_REPORT_DIR=tmp/junit also writes the JUnit XML).
+# THECORE_BACKEND_COMMONS_TEST_DB (default thecore_backend_commons_test) names the test database,
+# so parallel runs (one per branch) don't collide; create it once with db:create below.
 bin/test
 
 # Same suite on Rails 7.2.4 (best effort, not in CI); plain `bundle update rails` goes back to 8.1
@@ -63,8 +65,7 @@ No need to unset `DATABASE_URL`: the dummy app's `config/boot.rb` rewrites its d
 - **Dual support Rails 7.2/8.1** (host ADR 0033, Odoo #6089): the gemspec must resolve on both (`rails-i18n >= 7.0, < 9`), the `Gemfile` runs the suite on Rails 8.1 (the only line CI tests), and no 8.1-only API may be used. `RAILS_VERSION=7.2` is the best-effort check on 7.2.4.
 - **No dependency on `model_driven_api` or `rails_admin`**, and never reference `::ModelDrivenApi` (it depends on this gem): `json_attrs` composition uses `ThecoreBackendCommons.smart_merge`. API serialization and RailsAdmin config are injected by those gems (`docs/agents/atom-isolation.md`).
 - Engine migration versions share one `schema_migrations` table across the whole host app, so they must be **globally unique**, not just unique within this gem.
-- Constants used by initializers or `Sidekiq.configure_server` (`JobFailurePolicy`, `DiscardedJobLogger`) are plain `require`s from `lib/thecore_backend_commons.rb`, never autoloaded: a missing constant crashes only the worker.
-- Job retries: off by default. An invalid `THECORE_JOB_RETRIES`/`THECORE_FAILED_JOBS_KEPT` must refuse to boot; `0` retries is `retry: false`, never `retry: 0`. Death handlers never log job arguments. Prefer `sidekiq_options retry: N` over ActiveJob's `retry_on` (`docs/agents/background-jobs.md`).
+- **Background jobs are not configured here**: the production queue adapter, the failure policy (`THECORE_JOB_RETRIES`/`THECORE_FAILED_JOBS_KEPT`), the failure logger and the failure hook belong to `thecore_background_jobs` (`~> 3.1`, thecore ADR 0017). Never set `queue_adapter` or reference Sidekiq in this gem (`docs/agents/background-jobs.md`).
 - `DefaultModuleRegistry` is installed from `config.to_prepare`, **not** `config.after_initialize` (which would miss eager-loaded subclasses in production). This gem's own model concerns go through it too (engine initializer `thecore_backend_commons.default_modules`, registered after every gem's config initializers): never include a concern into models with a post-boot scan of `ApplicationRecord.subclasses`. The one exception is the catch-up of classes defined before the hook, always through `DefaultModuleRegistry.apply_to(klass, only: mod)` (`docs/agents/default-module-registry.md`).
 - The WebSocket JWT signature is always verified (`docs/agents/action-cable.md`).
 - **A record-change message never carries a record or any attribute value**, and record-change messages stay off unless `action_cable.broadcast_record_changes` is on: the `messages` room has no per-user authorization (`docs/agents/action-cable.md`). Any change to a channel or message updates `docs/frontend/action-cable.md`.

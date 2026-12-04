@@ -1,6 +1,6 @@
 # ActiveJob's queue adapter is a framework-imposed convention, not an app choice
 
-**Status**: accepted
+**Status**: accepted; amended 2026-12-04 by thecore ADR 0017 (`docs/adr/0017-solid-queue-replaces-sidekiq-on-release-3-in-one-step.md` in the `thecore` repository): the convention stands, its owner and its adapter changed. See "Amendment" at the end.
 
 A host app (`mytask-imas`) shipped for weeks with `config.active_job.queue_adapter` never set anywhere, silently defaulting to Rails' in-process `:async` adapter, despite always running a dedicated Sidekiq worker service. `:async` doesn't persist jobs — anything in flight was lost on every process restart, with no retry and no visibility — and the bug was invisible until a `SystemStackError`, unrelated in origin, briefly put it under a microscope. Fixing it app-by-app punts the same mistake to the next app scaffolded the same way.
 
@@ -20,3 +20,7 @@ We therefore add `Rails.application.config.active_job.queue_adapter = :sidekiq` 
 - Any app depending on this gem (`~> 3.6` or later, per the minor version bump that ships this) gets real Sidekiq-backed job persistence in production the moment it upgrades, with no app-level change required — including apps we don't know about, since this gem is public on RubyGems.org (56k+ downloads at time of writing).
 - An app that deliberately wants a different production queue backend must now override `config.active_job.queue_adapter` explicitly, after this initializer runs, rather than simply never setting it.
 - An app whose own job/mailer call sites pass non-JSON-serializable arguments to `deliver_later`/`perform_later` (raw binary strings, for instance) will start failing loudly at enqueue time on upgrade, where it previously failed silently or worked by accident under `:async`'s in-memory hand-off. This is a real, separate risk this ADR does not mitigate — see `mytask-imas`'s own `docs/adr/0017-active-job-queue-adapter-sidekiq.md` for the shape of that failure and its fix; each app upgrading must audit its own call sites the same way.
+
+## Amendment (2026-12-04, thecore ADR 0017, thecore_backend_commons#10)
+
+On release/3 Solid Queue replaces Sidekiq in one step (thecore ADR 0017), and the imposed production adapter moved with the runtime: `thecore_background_jobs` 3.1 sets `config.active_job.queue_adapter = :solid_queue` in production (its `config/initializers/queue_adapter.rb`), next to the queue names it already owned. This gem no longer sets the adapter: the line is gone from `application_config.rb`, and the gem depends on `thecore_background_jobs ~> 3.1` so every consumer still gets it. The decision above (the adapter is framework-imposed, production only, development on `:async`, an app overrides it explicitly after the imposing initializer) is unchanged; read "Sidekiq" in it as the adapter of the time. Development and test still need no worker. `test/initializers/job_handover_test.rb` boots the dummy app in production and checks the adapter is `:solid_queue`.

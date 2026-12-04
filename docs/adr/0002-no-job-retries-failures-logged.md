@@ -1,6 +1,6 @@
 # No background job is retried by default; every failure is logged
 
-**Status**: accepted
+**Status**: accepted; amended 2026-12-04 by thecore ADR 0017: the policy (no retries by default, failures logged without arguments, `THECORE_JOB_RETRIES`/`THECORE_FAILED_JOBS_KEPT`) now belongs to `thecore_background_jobs` 3.1 and runs on Solid Queue. See "Amendment" at the end; the text below is the Sidekiq-era record.
 
 In a Thecore app in production (`mytask-imas`, its ADR 0029), Redis grew to 23 GB until the host's OOM killer put it in a restart loop and no job ran for three days. The payloads were mail jobs carrying a whole PDF in their arguments. They used Sidekiq's default `retry: true`: a failing one stayed in the retry set for 25 attempts over about 21 days, then in the Dead Set, which is capped by count and age but not by size. Almost all had failed with a permanent SMTP error that no retry could fix, and nothing in the app showed it. That app fixed it for itself; every other Thecore app was still born with retries on.
 
@@ -42,3 +42,13 @@ ActiveJob's own `retry_on` in a job class is a different mechanism, outside all 
   - the defaults (`retry` false, `failures_max_count` 1, the death handler registered once), valid values of both variables (`3`/`5`, `0`/` 2 `, blank), and invalid ones (`yes`, `-1`, `1.5`; `0`, `all`), which must refuse to boot naming the variable;
   - a failing mail job through Sidekiq's real `JobRetry`, logged without its arguments;
   - on a real Redis (`REDIS_URL`, skipped when unreachable): two failing jobs through the server middleware leave only the latest in `failed`; a failing plain ActiveJob and a failing `ActionMailer::MailDeliveryJob`, enqueued through the Sidekiq adapter and processed by Sidekiq's own `Processor`, each run exactly once (the product owner's requirement: zero retries, never more than one execution) and leave the queue, the retry, schedule and dead sets empty with at most one entry in `failed`; with `THECORE_JOB_RETRIES=1` a failed job waits in the retry set while one with `sidekiq_options retry: false` does not; and with the default an ActiveJob with `sidekiq_options retry: 1` does wait in the retry set.
+
+## Amendment (2026-12-04, thecore ADR 0017, thecore_backend_commons#10)
+
+Solid Queue replaces Sidekiq on release/3 in one step (thecore ADR 0017), and the failure policy moved to the gem that owns the runtime, `thecore_background_jobs` 3.1 (its `docs/adr/0001-failed-jobs-recorded-not-retried.md`). This gem dropped `config/initializers/sidekiq.rb`, `ThecoreBackendCommons::JobFailurePolicy` and `ThecoreBackendCommons::DiscardedJobLogger`, and with them `test/initializers/sidekiq_server_boot_test.rb`; it only depends on `thecore_background_jobs ~> 3.1`. What stays, now there:
+
+- no retries by default; `THECORE_JOB_RETRIES` and `THECORE_FAILED_JOBS_KEPT` keep their names, defaults and refuse-to-boot validation (`ThecoreBackgroundJobs::JobFailurePolicy`). Retries become one global `retry_on` on `ActiveJob::Base`; the failed executions Solid Queue keeps are pruned to `THECORE_FAILED_JOBS_KEPT`;
+- every failed job leaves one Rails log line without its arguments (`ThecoreBackgroundJobs::DiscardedJobLogger`, registered by that engine);
+- apps add their own handlers with `ThecoreBackgroundJobs.on_job_failure(handler)` (`handler.call(failure)`, a `ThecoreBackgroundJobs::JobFailure`) instead of Sidekiq death handlers.
+
+What changes: `sidekiq_options retry: N` no longer exists; the Sidekiq Retries, Dead and Failures tabs are replaced by the jobs monitor of `thecore_background_jobs`. The "Overriding the defaults" and "Consequences" sections above describe the Sidekiq implementation and are kept as history.
