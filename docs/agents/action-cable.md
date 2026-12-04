@@ -17,7 +17,7 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
   Saving an `action_cable` setting forgets the cached value at once in the saving process
   (`ActivityLog::SettingHook`, included into `ThecoreSettings::Setting` from
   `config/initializers/activity_log.rb` in `to_prepare`, once); other processes (web workers,
-  Sidekiq) see it within a minute. `ActivityLog.reset!` forgets it by hand. A failed read counts as
+  job workers) see it within a minute. `ActivityLog.reset!` forgets it by hand. A failed read counts as
   off.
 - **Off:** `BaseApplicationRecordConcern`'s `message_ok` (`after_commit`), `message_ko`
   (`after_rollback`) and `validation_ko` (`after_validation`) broadcast nothing, and

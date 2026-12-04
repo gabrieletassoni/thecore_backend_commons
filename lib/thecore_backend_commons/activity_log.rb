@@ -12,7 +12,7 @@ module ThecoreBackendCommons
     TRUE_VALUES = %w[true 1 yes on].freeze
     # The setting is read at most once per this many seconds per process, so a save never pays a
     # query for it. The process that saves the setting forgets the cached value at once (SettingHook);
-    # every other process (web workers, Sidekiq) sees the change within this delay.
+    # every other process (web workers, job workers) sees the change within this delay.
     CACHE_SECONDS = 60
 
     # Included into ThecoreSettings::Setting (config/initializers/activity_log.rb).

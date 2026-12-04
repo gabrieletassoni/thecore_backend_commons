@@ -10,7 +10,9 @@ $LOAD_PATH.unshift File.expand_path("../../../lib", __dir__)
 # (force: :cascade) or db:test:prepare (drop + create) would clobber. Done here, not in the
 # test helper, so every entry point (bin/rails db:*, the db:test:prepare subprocess Rails
 # spawns for pending schema) is covered: keep DATABASE_URL's server/credentials, but always
-# use this gem's own per-environment database.
+# use this gem's own per-environment database (THECORE_BACKEND_COMMONS_TEST_DB in test).
 if ENV["DATABASE_URL"].to_s.start_with?("postgres")
-  ENV["DATABASE_URL"] = ENV["DATABASE_URL"].sub(%r{/[^/?]*(?=\?|\z)}, "/thecore_backend_commons_#{ENV.fetch("RAILS_ENV", "development")}")
+  rails_env = ENV.fetch("RAILS_ENV", "development")
+  name = rails_env == "test" ? ENV.fetch("THECORE_BACKEND_COMMONS_TEST_DB", "thecore_backend_commons_test") : "thecore_backend_commons_#{rails_env}"
+  ENV["DATABASE_URL"] = ENV["DATABASE_URL"].sub(%r{/[^/?]*(?=\?|\z)}, "/#{name}")
 end
