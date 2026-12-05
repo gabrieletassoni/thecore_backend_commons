@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.15.0] - 2026-12-05
 
 ### Removed (upgrade notes)
 - **Background jobs are handed over to `thecore_background_jobs` 3.1** (#10, thecore ADR 0017: Solid Queue replaces Sidekiq on release/3). Gone from this gem: the production `queue_adapter = :sidekiq` line in `config/initializers/application_config.rb`, `config/initializers/sidekiq.rb`, `ThecoreBackendCommons::JobFailurePolicy` and `ThecoreBackendCommons::DiscardedJobLogger` (now `ThecoreBackgroundJobs::JobFailurePolicy` and `ThecoreBackgroundJobs::DiscardedJobLogger`). `THECORE_JOB_RETRIES` and `THECORE_FAILED_JOBS_KEPT` keep working, read by `thecore_background_jobs`. An app that appended Sidekiq death handlers registers them with `ThecoreBackgroundJobs.on_job_failure(handler)` (`handler.call(failure)`); `sidekiq_options retry: N` no longer exists. Must be released together with `thecore_background_jobs` 3.1.
