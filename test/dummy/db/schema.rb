@@ -1,4 +1,4 @@
-ActiveRecord::Schema[7.2].define(version: 2026_09_08_000010) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_05_000001) do
   create_table "users", force: :cascade do |t|
     t.string "email", null: false, default: ""
     t.string "encrypted_password", null: false, default: ""
@@ -91,5 +91,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_08_000010) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  # db/migrate/20261205000001_create_solid_cable_tables.rb: Solid Cable in the app's own database (#11).
+  create_table "solid_cable_messages", force: :cascade do |t|
+    t.binary "channel", limit: 1024, null: false
+    t.binary "payload", limit: 536_870_912, null: false
+    t.datetime "created_at", null: false
+    t.integer "channel_hash", limit: 8, null: false
+    t.index ["channel_hash"], name: "index_solid_cable_messages_on_channel_hash"
+    t.index ["created_at"], name: "index_solid_cable_messages_on_created_at"
   end
 end
