@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [3.16.0] - 2026-12-05
 
 ### Added
 - **Action Cable on Solid Cable in the app's own database** (#11, thecore ADR 0017 stage 2: Redis out). Depends on `solid_cable ~> 4.1` (MIT; 4.1.0 at the time), required by the entry point. Its table ships as `db/migrate/20261205000001_create_solid_cable_tables.rb`, added to the host's migration paths like this gem's other migrations: same connection as the app, no `connects_to`, no second database, no `database.yml` change. A broadcast from the web process and one from the job worker reach the same subscribers.
@@ -8,6 +8,7 @@
 
 ### Fixed
 - **`valid: false` is sent after the transaction around the invalid save has ended** (#11): it was broadcast from `after_validation`, inside the save's transaction, which always ends in a ROLLBACK; with Solid Cable writing on the caller's connection (solid_cable < 4.1) the message was rolled back with it. It now leaves after that rollback, or after the caller's outer transaction commits or rolls back, once. Message shape and channels (`ActivityLogChannel`, `PushNotificationChannel`) unchanged.
+- `PushDispatchJob` takes its queue from `ThecoreBackgroundJobs.queue_name(:default)` at each enqueue. Without `COMPOSE_PROJECT_NAME` it used to land on `default_default`, which the Solid Queue worker never polls (it polls `notset_default`).
 
 ### Upgrade notes (host steps)
 1. `bin/rails generate thecore_backend_commons:install`, or write `config/cable.yml` by hand:
@@ -27,6 +28,7 @@
 2. `bin/rails db:migrate` (creates `solid_cable_messages`; commit the updated `db/schema.rb`).
 3. Keep the database pool a couple of connections above the web server's threads (solid_cable's writer and listener threads borrow one each, briefly).
 4. Drop the host's `redis` gem once `thecore_auth_commons` with #11 (failed-login limit off Redis) ships too; nothing in this gem needs it.
+
 
 ## [3.15.0] - 2026-12-05
 
