@@ -29,7 +29,13 @@ class PushDispatchJobTest < ActiveJob::TestCase
     end
   end
 
-  test "queue name uses COMPOSE_PROJECT_NAME env var" do
-    assert_equal :"#{ENV.fetch('COMPOSE_PROJECT_NAME', 'default')}_default", PushDispatchJob.queue_name.to_sym
+  test "queues on the queue the Solid Queue worker polls, notset_default without COMPOSE_PROJECT_NAME" do
+    previous = ENV["COMPOSE_PROJECT_NAME"]
+    ENV["COMPOSE_PROJECT_NAME"] = "imas"
+    assert_equal "imas_default", PushDispatchJob.new.queue_name
+    ENV.delete("COMPOSE_PROJECT_NAME")
+    assert_equal "notset_default", PushDispatchJob.new.queue_name
+  ensure
+    ENV["COMPOSE_PROJECT_NAME"] = previous
   end
 end

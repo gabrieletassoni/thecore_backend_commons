@@ -1,5 +1,5 @@
 class PushDispatchJob < ApplicationJob
-  queue_as :"#{ENV.fetch('COMPOSE_PROJECT_NAME', 'default')}_default"
+  queue_as { ThecoreBackgroundJobs.queue_name(:default) }
 
   def perform(push_message_id)
     message = PushMessage.find_by(id: push_message_id)
