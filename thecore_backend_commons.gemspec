@@ -29,6 +29,9 @@ Gem::Specification.new do |spec|
   # 3.1: Solid Queue runtime; the production queue adapter, the job failure policy and
   # DiscardedJobLogger moved there from this gem (thecore ADR 0017, #10).
   spec.add_dependency "thecore_background_jobs", "~> 3.1"
+  # Action Cable's production adapter: Solid Cable, its table in the app's own database (thecore
+  # ADR 0017 stage 2, #11). 4.1: broadcasts are written by a per-process writer thread.
+  spec.add_dependency "solid_cable", "~> 4.1"
   spec.add_dependency "ostruct"
   # ThecoreBackendCommons.smart_merge (json_attrs composition), moved here from model_driven_api
   spec.add_dependency "deep_merge", "~> 1.2"

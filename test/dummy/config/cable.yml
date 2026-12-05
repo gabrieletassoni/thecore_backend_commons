@@ -1,3 +1,5 @@
+# The host config/cable.yml this gem documents (docs/agents/action-cable.md, #11): Solid Cable in
+# the app's own database in production (no connects_to), in-process adapters elsewhere.
 development:
   adapter: async
 
@@ -5,6 +7,6 @@ test:
   adapter: test
 
 production:
-  adapter: redis
-  url: <%= ENV.fetch("REDIS_URL") { "redis://localhost:6379/1" } %>
-  channel_prefix: dummy_production
+  adapter: solid_cable
+  polling_interval: 0.1.seconds
+  message_retention: 1.day

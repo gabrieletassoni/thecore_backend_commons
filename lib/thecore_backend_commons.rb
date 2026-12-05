@@ -2,6 +2,7 @@ require "ostruct"
 require "web-push" # gem for VAPID web push (pushpad/web-push, actively maintained)
 require "thecore_auth_commons"
 require "thecore_background_jobs"
+require "solid_cable" # Action Cable production adapter (#11): loads its engine and SolidCable::Message
 require "rails-i18n"
 require "devise-i18n"
 require "http_accept_language"
