@@ -6,14 +6,15 @@ It is the generic base gem the rest of the ecosystem depends on (`model_driven_a
 ## Where things are
 
 ```
-lib/thecore_backend_commons.rb   entry point: requires web-push, roo/roo-xls, thecore_background_jobs, smart_merge
+lib/thecore_backend_commons.rb   entry point: requires web-push, roo/roo-xls, thecore_background_jobs, solid_cable, smart_merge
 lib/thecore_backend_commons/     SmtpConfig, SmtpTester, PushNotificationService, DefaultModuleRegistry, ActivityLog
 app/models/                      PushSubscriber, PushMessage, concerns/time_zone_aware.rb
 app/channels/                    ActivityLogChannel, PushNotificationChannel
 app/jobs/                        PushDispatchJob
 app/mailers/concerns/            SmtpDeliverable
 config/initializers/             application_config.rb (framework-imposed config), concern_cable_connection.rb, default_module_registry.rb
-db/migrate/                      push_subscribers / push_messages migrations
+lib/generators/                  thecore_backend_commons:install (writes the host's config/cable.yml)
+db/migrate/                      push_subscribers / push_messages / solid_cable_messages migrations
 test/dummy/                      PostgreSQL dummy app
 docs/frontend/action-cable.md    contract for frontend developers (connecting, channels, messages)
 docs/adr/  GLOSSARY.md  docs/agents/
@@ -25,7 +26,7 @@ docs/adr/  GLOSSARY.md  docs/agents/
 | --- | --- |
 | Entry point, lib modules, mailer concerns, SMTP settings | `docs/agents/architecture.md` |
 | Web Push: PushSubscriber/PushMessage, PushNotificationChannel, PushDispatchJob, PushNotificationService, VAPID, migrations | `docs/agents/web-push.md` |
-| ActivityLogChannel and record-change messages (`ActivityLog`), WebSocket connection authentication (JWT, m2m token) | `docs/agents/action-cable.md`; frontend contract: `docs/frontend/action-cable.md` |
+| Action Cable adapter (Solid Cable in the app's database, host `cable.yml`, install generator), ActivityLogChannel and record-change messages (`ActivityLog`), WebSocket connection authentication (JWT, m2m token) | `docs/agents/action-cable.md`; frontend contract: `docs/frontend/action-cable.md` |
 | `TimeZoneAware` (`time_zone_aware` DSL) | `docs/agents/time-zone-aware.md` |
 | `DefaultModuleRegistry` (default modules on every `ApplicationRecord` subclass) | `docs/agents/default-module-registry.md` |
 | Framework-imposed host config; background jobs handed over to `thecore_background_jobs` | `docs/agents/background-jobs.md` |
@@ -68,6 +69,7 @@ No need to unset `DATABASE_URL`: the dummy app's `config/boot.rb` rewrites its d
 - **Background jobs are not configured here**: the production queue adapter, the failure policy (`THECORE_JOB_RETRIES`/`THECORE_FAILED_JOBS_KEPT`), the failure logger and the failure hook belong to `thecore_background_jobs` (`~> 3.1`, thecore ADR 0017). Never set `queue_adapter` or reference Sidekiq in this gem (`docs/agents/background-jobs.md`).
 - `DefaultModuleRegistry` is installed from `config.to_prepare`, **not** `config.after_initialize` (which would miss eager-loaded subclasses in production). This gem's own model concerns go through it too (engine initializer `thecore_backend_commons.default_modules`, registered after every gem's config initializers): never include a concern into models with a post-boot scan of `ApplicationRecord.subclasses`. The one exception is the catch-up of classes defined before the hook, always through `DefaultModuleRegistry.apply_to(klass, only: mod)` (`docs/agents/default-module-registry.md`).
 - The WebSocket JWT signature is always verified (`docs/agents/action-cable.md`).
+- **Action Cable is Solid Cable on the app's own connection**: never add `connects_to`, a cable database or a Redis adapter, and never send a record-change message from inside a transaction that can roll back (`docs/agents/action-cable.md`).
 - **A record-change message never carries a record or any attribute value**, and record-change messages stay off unless `action_cable.broadcast_record_changes` is on: the `messages` room has no per-user authorization (`docs/agents/action-cable.md`). Any change to a channel or message updates `docs/frontend/action-cable.md`.
 - **Regenerating VAPID keys invalidates all existing PushSubscribers** — browsers must re-subscribe.
 - Consuming gems' dummy apps stub `config.assets`; do **not** add a real `sprockets-rails` dependency for it.
