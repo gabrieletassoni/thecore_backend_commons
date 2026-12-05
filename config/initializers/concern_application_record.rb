@@ -13,7 +13,8 @@ module BaseApplicationRecordConcern
 
     after_commit :manage_assets
 
-    # Broadcast messages via ActionCable for create, update, destroy actions
+    # Broadcast messages via ActionCable for create, update, destroy actions. The "valid: false"
+    # message waits for the transaction around the save to end (see validation_ko).
     after_validation :validation_ko
 
     after_commit :message_ok
@@ -48,10 +49,20 @@ module BaseApplicationRecordConcern
   # turns them on, and never carrying the record itself.
   # Validation runs before any transaction callback knows the action: a new record is a create,
   # anything else an update (a destroy is never validated).
+  # The message leaves after the rollback (#11): with Solid Cable a broadcast is a row in the app's
+  # database, and one written inside the save's transaction would be rolled back with the invalid
+  # save. It is registered on the transaction that is open now: the save's own one (always rolled
+  # back for an invalid record), or the caller's outer transaction, whichever way that one ends.
+  # Outside any transaction (a plain valid?) it leaves at once. The outcome is captured now, since
+  # the rollback restores the record's state.
   def validation_ko
     return unless errors.any?
 
-    broadcast_record_change(action: new_record? ? :create : :update, success: false, valid: false, errors: errors.full_messages.uniq)
+    outcome = { action: new_record? ? :create : :update, success: false, valid: false, errors: errors.full_messages.uniq }
+    announce = -> { broadcast_record_change(**outcome) }
+    transaction = self.class.current_transaction
+    transaction.after_rollback(&announce)
+    transaction.after_commit(&announce)
   end
 
   def message_ok
