@@ -15,10 +15,6 @@ gem "minitest", "~> 5.25"
 
 gem "pg"
 
-# TEMPORARY (S1.6, thecore_backend_commons#10): thecore_background_jobs 3.1.0 is not published yet;
-# tests run against the integration worktree. Remove this line before release (the gemspec's
-# "~> 3.1" then resolves from RubyGems).
-gem "thecore_background_jobs", path: "/tmp/claude-1000/s/978832597634/scratchpad/int/thecore_background_jobs" # S1.6-LOCAL-PATH
 gem "web-push", "~> 3.0"
 
 # Start debugger with binding.b [https://github.com/ruby/debug]
