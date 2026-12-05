@@ -14,6 +14,10 @@ Record-change messages (`ActivityLogChannel`, the `messages` room) are **off by 
 `action`) and whether it succeeded, never the record's data: clients read the data through the REST
 API.
 
+Action Cable runs on **Solid Cable** in the app's own database (no Redis): the host's
+`config/cable.yml` is written by `bin/rails generate thecore_backend_commons:install` and the table
+comes with `bin/rails db:migrate`. Details: `docs/agents/action-cable.md`.
+
 ---
 
 ## Web Push notifications (VAPID)

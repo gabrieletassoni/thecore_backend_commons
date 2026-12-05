@@ -2,6 +2,49 @@
 
 > Moved verbatim from `CLAUDE.md` on 2026-11-11 (ActivityLogChannel, WebSocket connection authentication). `CLAUDE.md` points here; keep this file accurate whenever the behaviour it describes changes.
 
+## Adapter: Solid Cable in the app's own database (#11, thecore ADR 0017 stage 2)
+
+Action Cable runs on **Solid Cable** (`solid_cable ~> 4.1`, MIT, a dependency required by
+`lib/thecore_backend_commons.rb`): a broadcast is a row in `solid_cable_messages`, every web process
+polls the table and pushes new rows to its subscribers. No Redis, no second database: the table
+comes from this gem's `db/migrate/20261205000001_create_solid_cable_tables.rb` (solid_cable
+4.1.0's `cable_schema.rb`), added to the host's migration paths by
+`config/initializers/add_to_db_migrations.rb` like the other migrations, and `SolidCable::Record`
+uses the app's connection because the host's `cable.yml` has no `connects_to`. So the web process
+and the job worker (another process) broadcast to the same table and reach the same subscribers.
+
+The host owns `config/cable.yml`; this is its whole content, written by
+`bin/rails generate thecore_backend_commons:install` (`lib/generators/thecore_backend_commons/install/`,
+always overwrites; the dummy app runs on the same file):
+
+```yaml
+development:
+  adapter: async
+
+test:
+  adapter: test
+
+production:
+  adapter: solid_cable
+  polling_interval: 0.1.seconds
+  message_retention: 1.day
+```
+
+- `polling_interval` 0.1 s: one cheap indexed query per web process every 100 ms while it has
+  subscribers; latency up to that much. `message_retention` 1 day: older rows are deleted by
+  Solid Cable's autotrim (inline, in a background thread of the broadcasting process; no job and
+  no schedule needed).
+- solid_cable 4.1 writes broadcasts from a per-process writer thread and polls from a listener
+  thread, each checking a connection out of the pool for a moment: keep the pool a couple of
+  connections above the web server's threads (e.g. `pool` = Puma threads + 2).
+- Hosts drop `redis` from their Gemfile once nothing else needs it (thecore_auth_commons#11 moves the
+  failed-login limit off Redis); this gem never depended on it. `thecore_background_jobs` keeps
+  `redis-client` for its first-boot import of the jobs left in Redis.
+- Tests: `test/channels/solid_cable_delivery_test.rb` (real commits, the dummy app's production
+  `cable.yml`: adapter and connection, a broadcast from the web process and one from a forked
+  worker-like process reach a subscriber, an invalid save arrives as `valid: false`) and
+  `test/generators/install_generator_test.rb`.
+
 ## Channels
 
 Frontend-facing contract (connecting, channels, message shapes, what changed in 3.13.0):
@@ -28,8 +71,16 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
   the record or any attribute**: the room has no per-user authorization, so clients read the data
   through the REST API, where CanCan applies. `validation_ko` reports `create` for a new record and
   `update` otherwise (transaction state is not known yet at validation).
+- **`valid: false` leaves after the transaction around the save has ended** (#11): `validation_ko`
+  captures the outcome and registers it on the open transaction (`current_transaction.after_rollback`
+  and `.after_commit`), so it is sent once, after the invalid save's own ROLLBACK, or after the
+  caller's outer transaction commits or rolls back; outside any transaction (`valid?`) at once.
+  Sent from inside the transaction, a Solid Cable broadcast written on the caller's connection
+  (solid_cable < 4.1, verified on 4.0.2) is rolled back with the save; 4.1's writer thread uses its
+  own connection, but the message no longer depends on that. Test:
+  `test/models/record_change_after_rollback_test.rb` (real transactions).
 - **A message that cannot be sent never fails the change** (3.13.1, GitHub #6): `ActivityLog.broadcast`
-  rescues `StandardError` (adapter missing, Redis down, …), logs one error line with model, id and
+  rescues `StandardError` (adapter missing, database down, …), logs one error line with model, id and
   exception class, and reports it with `Rails.error.report(e, handled: true, context: {model, id})`.
   The change is already committed when `message_ok` runs; before, the exception reached the caller
   (500 on a committed save/destroy, code after it skipped). Tests:
