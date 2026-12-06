@@ -20,7 +20,9 @@ stub_class = Class.new do
 end
 
 Rails::Application::Configuration.prepend(Module.new do
-  # Stub action_mailbox (not in rails/all) and assets (sprockets not in bundle).
+  # Stub action_mailbox (not in rails/all) and assets: the host's asset pipeline (host contract,
+  # docs/BEHAVIOUR_INVENTORY.md), which Mission Control - Jobs (through thecore_background_jobs)
+  # configures unguarded at boot. This gem's own asset prefix is guarded and needs no stub.
   %i[action_mailbox assets].each do |fw|
     define_method(fw) { instance_variable_get(:"@_stub_#{fw}") || instance_variable_set(:"@_stub_#{fw}", stub_class.new) }
   end

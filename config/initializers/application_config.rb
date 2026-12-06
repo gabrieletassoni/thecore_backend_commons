@@ -1,5 +1,10 @@
 Rails.application.config.relative_url_root = ENV.fetch("RAILS_RELATIVE_URL_ROOT", "/")
-Rails.application.config.assets.prefix = "#{ENV.fetch("RAILS_RELATIVE_URL_ROOT", "")}/assets".gsub('//', '/')
+# The asset pipeline is the host's choice (Sprockets for RailsAdmin, or none in an API-only app): this
+# gem declares none, and sets the prefix only where one defines config.assets (host contract, thecore
+# ADR 0014 kind C; thecore_generators#30).
+if Rails.application.config.respond_to?(:assets)
+  Rails.application.config.assets.prefix = "#{ENV.fetch("RAILS_RELATIVE_URL_ROOT", "")}/assets".gsub('//', '/')
+end
 
 Rails.application.config.active_storage.configure :Disk, root: Rails.root.join("storage")
 Rails.application.config.active_storage.routes_prefix = ENV.fetch("RAILS_RELATIVE_URL_ROOT", "")
