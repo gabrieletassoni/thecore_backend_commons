@@ -1,5 +1,9 @@
 # Configure Rails Environment
 ENV["RAILS_ENV"] = "test"
+# thecore_background_jobs' first-boot Redis import runs at boot whenever REDIS_URL is set, and the
+# devcontainer points it at the host's development Redis: the suite never sees it (no Redis on the
+# ATOM CI line).
+ENV.delete("REDIS_URL")
 # The WebSocket JWT is signed with SECRET_KEY_BASE (no credentials in the dummy app): CI has none,
 # so a run without it gets a throwaway one, as the host apps' CI does.
 require "securerandom"
