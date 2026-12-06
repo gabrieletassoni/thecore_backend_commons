@@ -76,7 +76,36 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
     end
   end
 
+  # JWT decoder extension point (Optional integration kind B, thecore ADR 0014): a downstream ATOM
+  # (model_driven_api) registers its own decoder at boot; the connection uses it instead of the
+  # default HS256 verify. The decoder returns the payload, or raises for a refused token.
+  test "connects with the user of the payload the registered JWT decoder returns" do
+    with_jwt_decoder(->(token) { token == "downstream-token" ? { "user_id" => @user.id } : raise("refused") }) do
+      connect params: { token: "downstream-token" }
+      assert_equal @user.id, connection.current_user.id
+    end
+  end
+
+  test "rejects a token the registered JWT decoder refuses, even one the default would accept" do
+    with_jwt_decoder(->(_token) { raise "Token is invalidated by new login" }) do
+      assert_reject_connection { connect params: { token: jwt_for(@user.id) } }
+    end
+  end
+
+  test "rejects an expired JWT with the default decoder" do
+    expired = ::JWT.encode({ user_id: @user.id, exp: 1.minute.ago.to_i }, @secret, "HS256")
+    assert_reject_connection { connect params: { token: expired } }
+  end
+
   private
+
+  def with_jwt_decoder(decoder)
+    default = ThecoreBackendCommons.jwt_decoder
+    ThecoreBackendCommons.jwt_decoder = decoder
+    yield
+  ensure
+    ThecoreBackendCommons.jwt_decoder = default
+  end
 
   def warden_returning(user)
     Struct.new(:user).new(user)
