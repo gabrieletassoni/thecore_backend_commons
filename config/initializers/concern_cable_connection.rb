@@ -34,8 +34,9 @@ module CableConnectionConcern
 
       # JWT: the signature MUST be verified, exactly like every REST request. Decoding with the
       # verification disabled (the previous behaviour) let a forged token carrying an arbitrary
-      # user_id authenticate as any user over the WebSocket. See docs/adr and the issue tracker.
-      body = decode_verified_jwt(m)
+      # user_id authenticate as any user over the WebSocket. The decoder is the registered one
+      # (ThecoreBackendCommons.jwt_decoder: model_driven_api's when loaded, else HS256 verify).
+      body = ThecoreBackendCommons.decode_jwt(m)
       jwt_user = User.find_by(id: body[:user_id]) if body && body[:user_id]
       return active_or_reject(jwt_user) if jwt_user
 
@@ -48,21 +49,6 @@ module CableConnectionConcern
     # >= 3.7.0; Odoo #6051).
     def active_or_reject(user)
       user.active_for_authentication? ? user : reject_unauthorized_connection
-    end
-
-    # Decodes and VERIFIES a JWT. Reuses model_driven_api's JsonWebToken when present, so the
-    # WebSocket shares the REST API's signing key, key-rotation and single-session handling;
-    # falls back to a signature-verifying decode so this gem still works on its own. Returns nil
-    # on any invalid, forged or expired token.
-    def decode_verified_jwt(token)
-      if defined?(::JsonWebToken)
-        ::JsonWebToken.decode(token)
-      else
-        secret = ::Rails.application.credentials.dig(:secret_key_base).presence || ENV["SECRET_KEY_BASE"]
-        ::HashWithIndifferentAccess.new(::JWT.decode(token, secret, true, algorithm: "HS256")[0])
-      end
-    rescue StandardError
-      nil
     end
   end
 end
