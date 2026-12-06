@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.17.0] - 2026-12-06
+
+### Changed
+- On the ATOM CI line `atom-ci/v3` (thecore_backend_commons#12, thecore ADR 0011-0016): lint (rubocop on the shared base, offences frozen in `.rubocop_todo.yml` on 2026-12-06), the Dummy app suite on PostgreSQL with a SimpleCov floor (`.coverage-floor.yml`), brakeman and bundler-audit, the gem SBOM (CycloneDX, attached to this GitHub release with its `.sha256`) and the licence report (report-only until thecore_backend_commons#9, `spreadsheet` GPL-3.0 through `roo-xls`, is settled), at every push, at release and nightly. Replaces the old test-and-publish workflow.
+- The gemspec declares `rails >= 8.1, < 8.2`: Rails 7.2 is no longer supported (every release/3 host is on Rails 8.1); `rails-i18n ~> 8.0`. `jwt` and `thecore_settings ~> 3.1`, used directly, are now declared (hosts already had both). The Gemfile holds only `gemspec` and the dev/test gems.
+- **WebSocket JWT: the `::JsonWebToken` probe is replaced by the JWT decoder extension point** `ThecoreBackendCommons.jwt_decoder` (Optional integration kind B, thecore ADR 0014): a callable taking the token and returning the verified payload, or raising. Default: HS256 verify with `secret_key_base` (as before without model_driven_api). `ThecoreBackendCommons.decode_jwt(token)` returns the payload with indifferent access, or nil. The private `CableConnectionConcern#decode_verified_jwt` is gone. **Hosts:** take this release together with the model_driven_api release that registers its `JsonWebToken` decoder (model_driven_api#9); with an older model_driven_api the WebSocket falls back to the default and loses its single-session (`UsedToken`) and `SECRET_KEY_BASE_PREVIOUS` checks.
+- `config.assets.prefix` is set only where the host has an asset pipeline (`config.assets` exists): an app without Sprockets or Propshaft no longer fails at boot (thecore_generators#30). No asset gem is declared: the pipeline is the host's choice.
+
+### Added
+- The MIT licence: `LICENSE` and `spec.license = "MIT"` (thecore_backend_commons#8).
+- `docs/BEHAVIOUR_INVENTORY.md`, empty, with the classification of the optional integrations (thecore ADR 0014).
+
 ## [3.16.0] - 2026-12-05
 
 ### Added
