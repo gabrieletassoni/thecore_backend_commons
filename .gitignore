@@ -258,3 +258,6 @@ development_secret.txt
 *.sqlite3
 
 tmp
+# rubocop: downloaded cache of the ATOM CI line base
+.rubocop-https*
+/test/dummy/tmp/cache/
