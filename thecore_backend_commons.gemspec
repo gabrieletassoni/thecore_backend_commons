@@ -10,6 +10,7 @@ Gem::Specification.new do |spec|
   spec.homepage = "https://github.com/gabrieletassoni/thecore_backend_commons"
   spec.summary = "Thecore 3 foundations for the Web UI Backend."
   spec.description = "Wrapper to keep all the common libraries and setups needed by Thecore UI Backend(s)."
+  spec.license = "MIT"
 
   # Prevent pushing this gem to RubyGems.org. To allow pushes either set the "allowed_push_host"
   # to allow pushing to a single host or delete this section to allow pushing to any host.
@@ -20,9 +21,12 @@ Gem::Specification.new do |spec|
   spec.metadata["changelog_uri"] = "https://github.com/gabrieletassoni/thecore_backend_commons/blob/master/CHANGELOG.md"
 
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
-    Dir["{app,config,db,lib}/**/*", "MIT-LICENSE", "Rakefile", "README.md"]
+    Dir["{app,config,db,lib}/**/*", "LICENSE", "Rakefile", "README.md"]
   end
 
+  # The Rails line of the ATOM CI line atom-ci/v3 (thecore ADR 0012): the only line this gem is
+  # tested on. The upper bound stays because ATOMs commit no Gemfile.lock.
+  spec.add_dependency "rails", ">= 8.1", "< 8.2"
   # 3.7: User#active_for_authentication? refuses a locked user; the ActionCable connection asks it
   # (Odoo #6051). Before it, Devise's default lets everyone in.
   spec.add_dependency "thecore_auth_commons", "~> 3.7"
@@ -33,11 +37,15 @@ Gem::Specification.new do |spec|
   # ADR 0017 stage 2, #11). 4.1: broadcasts are written by a per-process writer thread.
   spec.add_dependency "solid_cable", "~> 4.1"
   spec.add_dependency "ostruct"
+  # Settings read here directly (SMTP, VAPID, time zone, record-change messages); also reached through
+  # thecore_auth_commons, declared because this gem names ThecoreSettings itself.
+  spec.add_dependency "thecore_settings", "~> 3.1"
+  # The WebSocket JWT's default decoder (ThecoreBackendCommons.jwt_decoder, HS256 verify).
+  spec.add_dependency "jwt", ">= 2.5", "< 4"
   # ThecoreBackendCommons.smart_merge (json_attrs composition), moved here from model_driven_api
   spec.add_dependency "deep_merge", "~> 1.2"
-  # Rails
   # https://github.com/svenfuchs/rails-i18n
-  spec.add_dependency "rails-i18n", ">= 7.0", "< 9"
+  spec.add_dependency "rails-i18n", "~> 8.0"
   # https://github.com/tigrish/devise-i18n
   spec.add_dependency "devise-i18n", "~> 1.10"
   # Auto Locale
