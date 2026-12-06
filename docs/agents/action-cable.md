@@ -101,15 +101,22 @@ connection. `find_verified_user` tries, in order: an existing Warden/Devise sess
 e.g. RailsAdmin), a machine-to-machine token (bcrypt-compared against each user's
 `encrypted_access_token`), then a JWT.
 
-**The JWT signature is verified** (since 3.9.1). `decode_verified_jwt` reuses `model_driven_api`'s
-`JsonWebToken.decode` when that constant is defined — so the WebSocket shares the REST API's signing
-key, key-rotation (`SECRET_KEY_BASE_PREVIOUS`) and single-session (`UsedToken`) handling — and falls
-back to a signature-verifying `JWT.decode(token, secret, true, algorithm: "HS256")` when it isn't
-(this gem's dummy app has no `model_driven_api`, so the fallback is what the tests exercise). Before
+**The JWT signature is verified** (since 3.9.1), by the decoder registered in the **JWT decoder
+extension point** `ThecoreBackendCommons.jwt_decoder` (`lib/thecore_backend_commons/jwt_decoder.rb`,
+Optional integration kind B, thecore ADR 0014; 3.17.0). Contract: a callable taking the token and
+returning the verified payload (a Hash with `user_id`), or raising for a refused token;
+`ThecoreBackendCommons.decode_jwt` turns any error into `nil`. The default verifies
+`JWT.decode(token, secret_key_base, true, algorithm: "HS256")` (signature and `exp`).
+`model_driven_api` registers its `JsonWebToken.decode` at boot (model_driven_api#9), so the WebSocket
+shares the REST API's key rotation (`SECRET_KEY_BASE_PREVIOUS`) and single-session (`UsedToken`)
+checks. Until 3.16 this gem probed `defined?(::JsonWebToken)` instead; the two gems are released and
+taken by the hosts as a pair, or a host with model_driven_api falls back to the default and loses
+those two checks on the WebSocket. Before
 3.9.1 it decoded with verification disabled (`JWT.decode(m, key, false)`), so a token carrying any
 `user_id` but signed with an attacker-chosen key authenticated as that user. `test/channels/application_cable/connection_test.rb` covers a valid token,
-a forged-signature token, an `alg=none` token, a missing token, and a validly-signed token for an
-unknown user. The dummy `users` table has no `encrypted_access_token` (that column comes from
+a forged-signature token, an `alg=none` token, an expired token, a missing token, a validly-signed
+token for an unknown user, and a registered decoder (its payload used, its refusal rejecting a token
+the default would accept). The dummy `users` table has no `encrypted_access_token` (that column comes from
 thecore-spot-overrides, above this gem), so the default run covers a host without m2m tokens; the
 m2m test adds the column inside its own transaction.
 

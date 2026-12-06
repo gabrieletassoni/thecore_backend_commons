@@ -4,7 +4,7 @@
 
 ## Framework-imposed host app config (`config/initializers/application_config.rb`)
 
-Settings this gem sets unconditionally on every consuming app, with no per-app opt-out — see `GLOSSARY.md` for the "framework-imposed convention vs. app-owned choice" vocabulary and `docs/adr/0001-active-job-queue-adapter-is-framework-imposed.md` for the reasoning and full precedent list: `config.relative_url_root`, `config.assets.prefix`, `config.active_storage` disk config, `config.action_mailer.delivery_method = :smtp`, `config.action_cable.allowed_request_origins`, and, until `thecore_background_jobs` 3.1, the production `config.active_job.queue_adapter` (now imposed there, see below).
+Settings this gem sets unconditionally on every consuming app, with no per-app opt-out — see `GLOSSARY.md` for the "framework-imposed convention vs. app-owned choice" vocabulary and `docs/adr/0001-active-job-queue-adapter-is-framework-imposed.md` for the reasoning and full precedent list: `config.relative_url_root`, `config.assets.prefix` (only where the host has an asset pipeline), `config.active_storage` disk config, `config.action_mailer.delivery_method = :smtp`, `config.action_cable.allowed_request_origins`, and, until `thecore_background_jobs` 3.1, the production `config.active_job.queue_adapter` (now imposed there, see below).
 
 ### Background jobs belong to `thecore_background_jobs`
 
