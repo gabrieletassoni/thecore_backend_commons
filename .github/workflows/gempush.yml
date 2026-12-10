@@ -1,7 +1,7 @@
 # Thin caller of the ATOM CI line (thecore ADR 0011): lint, Dummy app tests, security, SBOM and the
 # licence report at every push / PR and nightly, and on release/3 the gem is published only when
-# every job is green. The licence gate reports only until this gem's licence issues are closed
-# (thecore_backend_commons#9: spreadsheet, GPL-3.0, through roo-xls).
+# every job is green. The licence gate blocks: this gem's licence issues are closed
+# (thecore_backend_commons#9: roo-xls and its GPL-3.0 spreadsheet gone with .xls support).
 name: ATOM CI
 
 on:
@@ -20,5 +20,6 @@ jobs:
     uses: gabrieletassoni/thecore/.github/workflows/atom-ci.yml@atom-ci/v3
     with:
       publish-target: rubygems
+      licence-gate: blocking
     secrets:
       RUBYGEMS_AUTH_TOKEN: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
