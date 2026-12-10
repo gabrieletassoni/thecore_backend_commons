@@ -6,8 +6,7 @@ require "solid_cable" # Action Cable production adapter (#11): loads its engine 
 require "rails-i18n"
 require "devise-i18n"
 require "http_accept_language"
-require "roo"
-require "roo-xls"
+require "roo" # .xlsx and .csv only (thecore_backend_commons#9: no roo-xls, spreadsheet is GPL-3.0)
 require "active_storage_validations"
 require "ulid"
 require "csv"

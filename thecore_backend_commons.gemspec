@@ -52,11 +52,10 @@ Gem::Specification.new do |spec|
   # A gem which helps you detect the users preferred language, as sent by the "Accept-Language" HTTP header.
   # https://github.com/iain/http_accept_language
   spec.add_dependency "http_accept_language", "~> 2.1"
-  # Gem to import from CSV, XLS, XLSX, etc.
+  # Spreadsheet import: .xlsx and .csv only. .xls was dropped with roo-xls, whose `spreadsheet` gem
+  # is GPL-3.0 (thecore_backend_commons#9, 2026-12-07): never add roo-xls back.
   # https://github.com/roo-rb/roo
   spec.add_dependency "roo", "~> 3.0"
-  # https://github.com/roo-rb/roo-xls
-  spec.add_dependency "roo-xls", "~> 2.0"
   # https://github.com/igorkasyanchuk/active_storage_validations
   spec.add_dependency "active_storage_validations", "~> 1.0"
   # https://github.com/rafaelsales/ulid

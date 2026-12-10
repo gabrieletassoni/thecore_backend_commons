@@ -16,4 +16,13 @@ class GemspecTest < Minitest::Test
     assert_equal ["MIT"], SPEC.licenses
     assert_includes SPEC.files, "LICENSE"
   end
+
+  # .xls was dropped (thecore_backend_commons#9, maintainer decision 2026-12-07): roo-xls brought
+  # `spreadsheet`, GPL-3.0, which the licence gate refuses. Spreadsheets are read with roo alone.
+  def test_reads_spreadsheets_with_roo_and_never_with_roo_xls
+    names = SPEC.runtime_dependencies.map(&:name)
+    assert_includes names, "roo"
+    refute_includes names, "roo-xls"
+    refute_includes names, "spreadsheet"
+  end
 end
