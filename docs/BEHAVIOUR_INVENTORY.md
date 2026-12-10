@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_backend_commons
 
-- **ATOM**: thecore_backend_commons, release line 3 (3.17.0)
+- **ATOM**: thecore_backend_commons, release line 3 (3.18.0)
 - **Last full audit**: none
 - **Seams**: WebSocket connection authentication (not drafted) · Record-change messages (not drafted) · Web Push (not drafted) · Solid Cable adapter and install generator (not drafted) · SMTP settings and tester (not drafted) · Time zone aware attributes (not drafted) · Default modules and base record concern (not drafted) · Framework-imposed host config (not drafted) · Spreadsheet import (not drafted)
 

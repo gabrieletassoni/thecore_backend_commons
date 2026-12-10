@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.18.0] - 2026-12-10
+
+### Removed
+- **`.xls` (Excel 97-2003) support and the `roo-xls` dependency** (thecore_backend_commons#9, maintainer decision 2026-12-07): `roo-xls` brought `spreadsheet`, GPL-3.0, which the licence gate refuses. Spreadsheets are read with `roo` alone, `.xlsx` and `.csv` only; `Roo::Spreadsheet.open` on an `.xls` now raises `ArgumentError` ("Can't detect the type of …"), and `Roo::Excel`/`Spreadsheet` are no longer loaded. **Hosts:** any code reading `.xls` must move to `.xlsx` (thecore-spot-items-importer already did in 3.5.0, Odoo 6502); a host that still needs `roo-xls` must declare it itself and accept its licence.
+
+### Changed
+- The licence gate of the ATOM CI line is **blocking** (`licence-gate: blocking`): with `spreadsheet` gone this gem has no licence violation left.
+
 ## [3.17.0] - 2026-12-06
 
 ### Changed
