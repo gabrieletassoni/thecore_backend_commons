@@ -6,7 +6,7 @@ It is the generic base gem the rest of the ecosystem depends on (`model_driven_a
 ## Where things are
 
 ```
-lib/thecore_backend_commons.rb   entry point: requires web-push, roo/roo-xls, thecore_background_jobs, solid_cable, smart_merge
+lib/thecore_backend_commons.rb   entry point: requires web-push, roo (.xlsx/.csv only, never roo-xls), thecore_background_jobs, solid_cable, smart_merge
 lib/thecore_backend_commons/     SmtpConfig, SmtpTester, PushNotificationService, DefaultModuleRegistry, ActivityLog
 app/models/                      PushSubscriber, PushMessage, concerns/time_zone_aware.rb
 app/channels/                    ActivityLogChannel, PushNotificationChannel

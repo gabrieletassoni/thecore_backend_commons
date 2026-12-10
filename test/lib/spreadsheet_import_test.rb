@@ -1,10 +1,11 @@
 require "test_helper"
 require "tmpdir"
 
-# This gem brings roo/roo-xls to every Thecore app; the spot items importer reads its files with
-# exactly `Roo::Spreadsheet.open(file).sheet(0).parse(headers: true, clean: true)`. roo 3 moved to
-# rubyzip 3 (rubyzip 2.x has a path traversal, CVE-2026-85396), so this guards that both the
-# .xlsx (rubyzip) and the .xls (roo-xls/spreadsheet) paths still read a sheet the same way.
+# This gem brings roo to every Thecore app; the spot items importer reads its files with exactly
+# `Roo::Spreadsheet.open(file).sheet(0).parse(headers: true, clean: true)`. Only .xlsx and .csv are
+# supported: .xls was dropped with roo-xls, whose `spreadsheet` gem is GPL-3.0
+# (thecore_backend_commons#9, maintainer decision 2026-12-07). roo 3 reads .xlsx with rubyzip 3
+# (rubyzip 2.x has a path traversal, CVE-2026-85396).
 #
 # With `headers: true` roo returns the header row itself as the first hash, on roo 2 and 3 alike.
 class SpreadsheetImportTest < ActiveSupport::TestCase
@@ -22,14 +23,20 @@ class SpreadsheetImportTest < ActiveSupport::TestCase
     end
   end
 
-  test "reads an .xls sheet with headers" do
+  test "reads a .csv sheet with headers" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "items.csv")
+      File.write(path, "code,name\nA1,Bolt\nB2,Nut\n")
+      assert_equal EXPECTED, parse(path)
+    end
+  end
+
+  test "an .xls file is not read: the format is no longer supported" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "items.xls")
-      book = Spreadsheet::Workbook.new
-      sheet = book.create_worksheet
-      [%w[code name], %w[A1 Bolt], %w[B2 Nut]].each_with_index { |row, i| sheet.row(i).concat(row) }
-      book.write(path)
-      assert_equal EXPECTED, parse(path)
+      File.binwrite(path, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".b)
+      error = assert_raises(ArgumentError) { parse(path) }
+      assert_match(/Can't detect the type of/, error.message)
     end
   end
 
