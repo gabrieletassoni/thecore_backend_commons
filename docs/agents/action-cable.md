@@ -93,6 +93,25 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
   `test/channels/activity_log_channel_test.rb` (rejected when off, streams when on,
   `receive` transmits only).
 
+## Allowed origins (`ACTION_CABLE_ALLOWED_ORIGINS`, since 3.19.0, #21)
+
+`config/initializers/application_config.rb` sets `config.action_cable.allow_same_origin_as_host = true`
+and `allowed_request_origins = ThecoreBackendCommons.action_cable_allowed_origins(ENV["ACTION_CABLE_ALLOWED_ORIGINS"])`
+(BC-074). A WebSocket handshake is accepted when its `Origin` is:
+
+- the backend's own origin (`<scheme>://<Host header>`, the scheme as Rails sees it: behind a
+  TLS-terminating proxy, `X-Forwarded-Proto: https` must reach the app, or `https://…` is compared
+  with `http://…` and refused);
+- one of the exact origins in `ACTION_CABLE_ALLOWED_ORIGINS`, comma-separated, scheme + host +
+  port, no path (`https://app.example.com,http://localhost:5173`; spaces and a trailing `/` are
+  dropped; no wildcards);
+- absent (`nil`: native clients, server-to-server) or `file://` (mobile app shells).
+
+Unset, only the backend's own origin (RailsAdmin, pages served by the backend), no Origin and
+`file://` are accepted: **a frontend served from another origin (another host, subdomain or port)
+must be listed**, or its WebSocket is refused with `Request origin not allowed` in the log. Before
+3.19.0 any `http(s)://` origin was accepted (`[/http:\/\/*/, /https:\/\/*/, …]`).
+
 ## Connection authentication (`config/initializers/concern_cable_connection.rb`)
 
 `CableConnectionConcern` is `include`d into the host's `ApplicationCable::Connection` (by

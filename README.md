@@ -18,6 +18,12 @@ Action Cable runs on **Solid Cable** in the app's own database (no Redis): the h
 `config/cable.yml` is written by `bin/rails generate thecore_backend_commons:install` and the table
 comes with `bin/rails db:migrate`. Details: `docs/agents/action-cable.md`.
 
+**Allowed origins** (since 3.19.0): the WebSocket accepts the backend's own origin, no `Origin` and
+`file://`, plus the exact origins listed in the environment variable `ACTION_CABLE_ALLOWED_ORIGINS`
+(comma-separated, e.g. `https://app.example.com,http://localhost:5173`). A frontend served from
+another host, subdomain or port must be listed there. Before 3.19.0 every `http(s)://` origin was
+accepted.
+
 ---
 
 ## Web Push notifications (VAPID)

@@ -34,6 +34,11 @@ const consumer = createConsumer(`wss://${backendHost}/cable?token=${encodeURICom
   drop, server restart, token renewal), build the URL again with the latest JWT: a consumer created
   with an old token keeps retrying with it and is refused every time.
 - After logout, `consumer.disconnect()`.
+- The page's origin must be allowed (since 3.19.0): a frontend served from another origin than the
+  backend (another host, subdomain or port) works only once the installation lists it in the
+  backend's `ACTION_CABLE_ALLOWED_ORIGINS` (comma-separated, e.g.
+  `https://app.example.com,http://localhost:5173`); otherwise the handshake is refused and the
+  backend logs `Request origin not allowed: <origin>`. Ask for it when you add a frontend URL.
 - Behind a reverse proxy, `/cable` must forward the WebSocket upgrade headers (`Upgrade: websocket`,
   `Connection: upgrade`). Without them the backend logs `Failed to upgrade to WebSocket` and the
   client keeps reconnecting: that is a proxy problem, not a frontend one.
