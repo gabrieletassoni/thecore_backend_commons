@@ -65,6 +65,7 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
 - **Off:** `BaseApplicationRecordConcern`'s `message_ok` (`after_commit`), `message_ko`
   (`after_rollback`) and `validation_ko` (`after_validation`) broadcast nothing, and
   `ActivityLogChannel#subscribed` rejects the subscription.
+- **The room is this gem's alone** (since 3.19.0, #24): only `ActivityLog` broadcasts to `"messages"`; thecore_tcp_debug (3.2.0, `TcpDebugChannel`) and thecore-tracker-tracks (3.7.0, `RfidDebugChannel`) have their own admin-only channels and no longer need `broadcast_record_changes`.
 - **On:** the channel streams the `"messages"` room (`ActivityLog::ROOM`) to every authenticated
   connection, and each change of a model whose class attribute `broadcast_record_changes` is true
   (the default; `false` for `User`, `Role` and their subclasses, and for any model or ATOM that sets

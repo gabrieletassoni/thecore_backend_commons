@@ -73,4 +73,15 @@ class ActivityLogChannelTest < ActionCable::Channel::TestCase
     perform :receive, "namespace" => "other", "message" => "ping"
     assert_equal count, transmissions.size
   end
+
+  test "BC-027 the room is this gem's alone: only messages is streamed, only ActivityLog writes there" do
+    turn_on!
+    subscribe
+
+    assert_equal ["messages"], subscription.streams
+    writers = Dir[File.expand_path("../../{app,lib,config}/**/*.rb", __dir__)].select do |file|
+      File.read(file).match?(/broadcast\(\s*(ROOM|ActivityLog::ROOM|["']messages["'])/)
+    end
+    assert_equal [File.expand_path("../../lib/thecore_backend_commons/activity_log.rb", __dir__)], writers
+  end
 end
