@@ -289,7 +289,7 @@ this gem's tests calls `PushNotificationChannel.broadcast_to`.
 | BC-037 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
 | BC-038 | host contract | confirmed | `test/jobs/push_dispatch_job_test.rb` |
 | BC-039 | security | disputed: [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
-| BC-040 | host contract | disputed: [#25](https://github.com/gabrieletassoni/thecore_backend_commons/issues/25) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
+| BC-040 | host contract | confirmed | `test/services/push_stream_test.rb` |
 | BC-041 | external integrations | confirmed | `test/db/seeds_test.rb` |
 | BC-042 | data integrity | confirmed | `test/services/push_vapid_test.rb` |
 
@@ -369,13 +369,16 @@ subscriber → confirmed, no stream; `user_id` equal to theirs (compared with `t
 matches) → one stream per active subscriber they have at that moment; another `user_id` → confirmed,
 no stream; both parameters → `subscriber_id` decides; neither → confirmed, no stream. *Intended* (maintainer, 2026-12-13, [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30)): `user_id` is compared as strings (`params[:user_id].to_s == current_user.id.to_s`): `"<id>abc"` → confirmed, no stream.
 
-**BC-040 Broadcasting to a subscriber's stream.** *Today*: Given a subscriber and a message, when
-`PushNotificationChannel.broadcast_to(subscriber, message)`, then
-`"push_notifications_subscriber_<subscriber.id>"` receives `message.as_json` (every column: `id`,
-`push_subscriber_id`, `title`, `body`, `url`, `icon`, `message_type`, `sender_user_id`, `sent_at`,
-`received_at`, `read_at`, the three `_time_zone` columns, `created_at`, `updated_at`). This replaces
-Action Cable's `Channel.broadcast_to`. Nothing in the ecosystem calls it, and `dispatch` does not
-broadcast. *Intended* (maintainer, 2026-12-13, [#25](https://github.com/gabrieletassoni/thecore_backend_commons/issues/25)): `PushNotificationService.dispatch` broadcasts the Web Push payload of BC-033 (`id, title, body, sent_at, type, url, icon`, nil keys dropped) to `"push_notifications_subscriber_<id>"` after every Web Push attempt, successful or failed, through a new method (e.g. `broadcast_message`); `broadcast_to` is no longer overridden, so Action Cable's own works again.
+**BC-040 Every push is also delivered on the subscriber's stream.** Given a subscriber that is not
+expired and a message, when `PushNotificationService.dispatch(subscriber, message)` has attempted
+the Web Push (sent, failed or answered with an expired subscription), then
+`PushNotificationChannel.broadcast_message(subscriber, payload)` sends
+`"push_notifications_subscriber_<subscriber.id>"` the Web Push payload of BC-033
+(`{ id, title, body, sent_at, type, url, icon }`, nil keys dropped); an already expired subscriber
+(BC-037) gets nothing; a failure to send on the stream is logged and never raised.
+`PushNotificationChannel.broadcast_to` is Action Cable's own. Fixed in 3.19.0 (#25): before it,
+`dispatch` sent nothing on the stream, and `PushNotificationChannel.broadcast_to(subscriber, message)`
+was overridden to send `message.as_json` (every column) to that stream, called by nobody.
 
 **BC-041 VAPID keys are seeded as one pair.** Given `db/seeds.rb`, when it runs on an installation
 without a non-blank `vapid.public_key`, then a new pair is generated with `WebPush.generate_key`

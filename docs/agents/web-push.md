@@ -39,14 +39,15 @@ Two subscription modes:
 
 Stream room name: `"push_notifications_subscriber_#{subscriber.id}"`
 
-Class method: `PushNotificationChannel.broadcast_to(subscriber, message)` — broadcasts `message.as_json` to the subscriber's room via `ActionCable.server.broadcast`.
+Class methods: `PushNotificationChannel.stream_name(subscriber)` and `PushNotificationChannel.broadcast_message(subscriber, payload)`, which `PushNotificationService.dispatch` calls after every Web Push attempt (sent, failed or expired) with the Web Push payload (`id, title, body, sent_at, type, url, icon`, nil keys dropped): the in-app copy of the push (BC-040, since 3.19.0, #25). Action Cable's own `broadcast_to` is no longer overridden (before 3.19.0 it sent `message.as_json` and nobody called it).
 
 ## Jobs
 
 **`PushDispatchJob`** (`app/jobs/push_dispatch_job.rb`):
 ActiveJob job that dispatches a single `PushMessage` via `PushNotificationService`. Enqueued by `Endpoints::PushSubscriber#send_push` (bulk path) — one job per subscriber.
 
-- Queue: `"#{ENV.fetch('COMPOSE_PROJECT_NAME', 'default')}_default"` — follows the Thecore/Spot COMPOSE_PROJECT_NAME convention.
+- Queue: `ThecoreBackgroundJobs.queue_name(:default)`, i.e. `"<COMPOSE_PROJECT_NAME>_default"` (`"notset_default"` without it): the queue the Solid Queue worker polls (BC-038).
+- Raises `PushDispatchJob::NotDelivered` when the message is still unsent and the subscriber not expired after `dispatch` (BC-035).
 - `perform(push_message_id)` — loads the `PushMessage` by id (returns early if not found), then calls `ThecoreBackendCommons::PushNotificationService.dispatch(subscriber, message)`.
 
 ## PushNotificationService

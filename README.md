@@ -40,7 +40,7 @@ Browser                   Rails backend
   │◄─ ActionCable stream ──────│  PushNotificationChannel streams push_notifications_subscriber_N
   │                            │
   │  [backend sends push]      │  PushNotificationService.dispatch(subscriber, message)
-  │◄─ Web Push payload ────────│    → Webpush.payload_send (VAPID)
+  │◄─ Web Push payload ────────│    → WebPush.payload_send (VAPID)
   │                            │    → message.sent_at = now
   │── POST acknowledge ────────►│  message.update!(received_at: / read_at:)
 ```
@@ -107,11 +107,15 @@ Old messages beyond `vapid.max_messages_per_subscriber` are pruned automatically
 ThecoreBackendCommons::PushNotificationService.dispatch(subscriber, message)
 ```
 
-1. Calls `Webpush.payload_send` with the subscriber's keys and the VAPID credentials from `ThecoreSettings`.
-2. On success: sets `message.sent_at = Time.current`.
-3. On `Webpush::ExpiredSubscription` or `Webpush::InvalidSubscription` (HTTP 410/404 from push service): calls `subscriber.expire!`.
-4. Prunes oldest `PushMessage` records if the subscriber exceeds the retention cap.
-5. Always returns `message` — errors are rescued and logged, never propagated.
+1. Skips an expired subscriber (nothing is sent).
+2. Calls `WebPush.payload_send` with the subscriber's keys and the VAPID credentials from `ThecoreSettings`.
+3. On success: sets `message.sent_at = Time.current`.
+4. On `WebPush::ExpiredSubscription` or `WebPush::InvalidSubscription` (HTTP 410/404 from push service): calls `subscriber.expire!`.
+5. Prunes oldest `PushMessage` records if the subscriber exceeds the retention cap.
+6. Sends the same payload on the subscriber's `PushNotificationChannel` stream, delivered or not.
+7. Always returns `message` — errors are rescued and logged, never propagated. `PushDispatchJob`
+   (the queued path) raises `PushDispatchJob::NotDelivered` when the message is still unsent and the
+   subscriber not expired, so the failure shows in the jobs monitor.
 
 ### `PushNotificationChannel` (ActionCable)
 
@@ -141,11 +145,12 @@ consumer.subscriptions.create(
 
 The channel only streams to `subscriber_id` values that belong to `current_user` — unauthorized subscriber IDs are silently ignored.
 
-Broadcast from anywhere in the backend:
+`PushNotificationService.dispatch` also sends the Web Push payload (`id, title, body, sent_at, type,
+url, icon`) on the subscriber's stream after every push attempt, through:
 
 ```ruby
-PushNotificationChannel.broadcast_to(subscriber, message)
-# Sends message.as_json to "push_notifications_subscriber_#{subscriber.id}"
+PushNotificationChannel.broadcast_message(subscriber, payload)
+# Sends payload to "push_notifications_subscriber_#{subscriber.id}"
 ```
 
 ---
