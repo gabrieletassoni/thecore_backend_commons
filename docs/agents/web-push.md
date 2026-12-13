@@ -54,7 +54,7 @@ ActiveJob job that dispatches a single `PushMessage` via `PushNotificationServic
 **`ThecoreBackendCommons::PushNotificationService`** — sends a Web Push notification to a subscriber and records the result on the `PushMessage`.
 
 Key interface:
-- `PushNotificationService.dispatch(subscriber, message)` — class-level entry point; sends the push, updates `message.sent_at` on success, calls `subscriber.expire!` on `Webpush::ExpiredSubscription` or `Webpush::InvalidSubscription`, prunes oldest messages if count exceeds `vapid.max_messages_per_subscriber` limit, and always returns `message`. Errors are rescued and logged; they do not propagate.
+- `PushNotificationService.dispatch(subscriber, message)` — class-level entry point; sends the push, updates `message.sent_at` on success, calls `subscriber.expire!` on `WebPush::ExpiredSubscription` or `WebPush::InvalidSubscription`, prunes oldest messages if count exceeds `vapid.max_messages_per_subscriber` limit, and always returns `message`. An already expired subscriber is skipped: no Web Push is attempted (since 3.19.0, #29). Other errors are rescued and logged; they do not propagate from `dispatch`, but `PushDispatchJob` raises `PushDispatchJob::NotDelivered` when the message is still unsent and the subscriber not expired, so the job failure is recorded by thecore_background_jobs (jobs monitor, `THECORE_JOB_RETRIES`).
 - VAPID keys are read from `ThecoreSettings` (ns `:vapid`, keys `public_key`, `private_key`, `contact_email`) at dispatch time.
 - Push payload includes: `id` (PushMessage PK), `title`, `body`, `sent_at` (ISO 8601, from `created_at`), `type` (from `message_type`, default `"communication"`), `url`, `icon` (nil fields removed via `compact`).
 

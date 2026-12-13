@@ -284,9 +284,9 @@ this gem's tests calls `PushNotificationChannel.broadcast_to`.
 | BC-032 | host contract | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/base_application_record_concern_registration_test.rb` |
 | BC-033 | external integrations | disputed: [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27) | existing, not id-named: `test/services/push_notification_service_test.rb` |
 | BC-034 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
-| BC-035 | external integrations | disputed: [#29](https://github.com/gabrieletassoni/thecore_backend_commons/issues/29) | |
+| BC-035 | external integrations | confirmed | `test/services/push_notification_service_test.rb`, `test/jobs/push_dispatch_job_test.rb` |
 | BC-036 | data integrity | disputed: [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27) | existing, not id-named: `test/services/push_notification_service_test.rb` |
-| BC-037 | external integrations | disputed: [#29](https://github.com/gabrieletassoni/thecore_backend_commons/issues/29) | |
+| BC-037 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
 | BC-038 | host contract | confirmed | `test/jobs/push_dispatch_job_test.rb` |
 | BC-039 | security | disputed: [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
 | BC-040 | host contract | disputed: [#25](https://github.com/gabrieletassoni/thecore_backend_commons/issues/25) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
@@ -334,11 +334,17 @@ and the message is returned. The VAPID settings are read on every dispatch. *Int
 `WebPush::ExpiredSubscription` or `WebPush::InvalidSubscription`, when `dispatch`, then the
 subscriber gets `expired_at`, the message keeps `sent_at: nil`, and pruning still runs.
 
-**BC-035 Any other failure is only logged.** *Today*: Given `WebPush.payload_send` raises anything else
-(`WebPush::ResponseError` 500, `WebPush::Unauthorized` 403, a refused connection, missing VAPID keys),
-when `dispatch`, then `Rails.logger.error("[PushNotificationService] dispatch failed: <message>")`,
-the message is returned with `sent_at: nil`, the subscriber is not expired, pruning is skipped and
-nothing is raised. *Intended* (maintainer, 2026-12-13, [#29](https://github.com/gabrieletassoni/thecore_backend_commons/issues/29)): `dispatch` still logs and returns the message, but `PushDispatchJob` raises when, after `dispatch`, the message is still unsent and the subscriber not expired, so thecore_background_jobs' failure policy records it (jobs monitor, `THECORE_JOB_RETRIES`).
+**BC-035 Any other failure is logged, and fails the job.** Given `WebPush.payload_send` raises
+anything else (`WebPush::ResponseError` 500, `WebPush::Unauthorized` 403, a refused connection,
+missing VAPID keys), when `dispatch`, then
+`Rails.logger.error("[PushNotificationService] dispatch failed: <message>")`, the message is
+returned with `sent_at: nil`, the subscriber is not expired, pruning is skipped and nothing is
+raised. When `PushDispatchJob.perform_now(id)` leaves the message unsent and the subscriber not
+expired, then the job raises `PushDispatchJob::NotDelivered` ("PushMessage#<id> not delivered to
+PushSubscriber#<id> (see the log)"), so thecore_background_jobs' failure policy records it (jobs
+monitor, `THECORE_JOB_RETRIES`); a sent message or an expired subscriber does not raise. Fixed in
+3.19.0 (#29): before it, the job ended successfully whatever happened, and a failed push left no
+trace outside the log.
 
 **BC-036 Old messages are pruned.** *Today*: Given `vapid.max_messages_per_subscriber` and a subscriber with
 more messages than the limit, when `dispatch` finishes (sent or expired), then the oldest by
@@ -346,8 +352,10 @@ more messages than the limit, when `dispatch` finishes (sent or expired), then t
 when it is among the oldest: `"2"` with four messages leaves two; no row → 500; `""` or `"abc"` →
 limit 0, every message of the subscriber is deleted. *Intended* (maintainer, 2026-12-13, [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27)): blank, non-numeric or below 1 (`""`, `"abc"`, `"0"`) → the default 500.
 
-**BC-037 Expired subscribers are not skipped.** *Today*: Given an expired subscriber, when `dispatch` or
-`PushDispatchJob.perform_now(id)` runs for one of its messages, then the Web Push is still attempted. *Intended* (maintainer, 2026-12-13, [#29](https://github.com/gabrieletassoni/thecore_backend_commons/issues/29)): `dispatch` skips an expired subscriber: no Web Push is attempted and the message is returned with `sent_at: nil` (the job does not raise for it).
+**BC-037 Expired subscribers are skipped.** Given an expired subscriber, when `dispatch` or
+`PushDispatchJob.perform_now(id)` runs for one of its messages, then no Web Push is attempted, the
+message is returned with `sent_at: nil` and the job does not raise. Fixed in 3.19.0 (#29): before
+it, the Web Push was still attempted.
 
 **BC-038 The dispatch job.** Given a `PushMessage` id, when `PushDispatchJob.perform_now(id)`, then
 `PushNotificationService.dispatch(message.push_subscriber, message)` is called; for an id with no
