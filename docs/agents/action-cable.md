@@ -99,7 +99,8 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
 `config/initializers/after_initialize.rb`) and identifies `current_user` for every WebSocket
 connection. `find_verified_user` tries, in order: an existing Warden/Devise session (cookie-based,
 e.g. RailsAdmin), a machine-to-machine token (bcrypt-compared against each user's
-`encrypted_access_token`), then a JWT.
+`encrypted_access_token`; a token shaped like a JWT skips this step, and a digest that is not a valid
+bcrypt skips only its user: 3.19.0, #19), then a JWT.
 
 **The JWT signature is verified** (since 3.9.1), by the decoder registered in the **JWT decoder
 extension point** `ThecoreBackendCommons.jwt_decoder` (`lib/thecore_backend_commons/jwt_decoder.rb`,
