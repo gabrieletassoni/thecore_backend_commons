@@ -732,10 +732,10 @@ thecore_ui_commons keeps its own) (BC-075), and the empty `Abilities::ThecoreBac
 | BC-071 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-073 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-074 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
-| BC-077 | other | confirmed | |
+| BC-077 | other | confirmed | `test/initializers/devise_locales_test.rb` |
 | BC-078 | security | confirmed | `test/initializers/engine_migrations_test.rb` |
 | BC-079 | host contract | confirmed | `test/gemspec_test.rb` |
-| BC-080 | other | confirmed | |
+| BC-080 | other | confirmed | `test/db/seeds_test.rb` |
 | BC-084 | security | confirmed | `test/gemspec_test.rb` |
 
 

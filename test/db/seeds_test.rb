@@ -73,6 +73,16 @@ class SeedsTest < ActiveSupport::TestCase
     assert_equal 'smtp', raw('smtp', 'delivery_method')
   end
 
+  test 'BC-080 main.app_name is seeded, and an existing value is kept' do
+    ThecoreSettings::Setting.where(ns: 'main', key: 'app_name').delete_all
+    run_seeds
+    assert_equal 'The Core by Gabriele Tassoni', raw('main', 'app_name')
+
+    ThecoreSettings::Setting.find_by(ns: 'main', key: 'app_name').update!(raw: 'Acme')
+    run_seeds
+    assert_equal 'Acme', raw('main', 'app_name')
+  end
+
   private
 
   # The uncompressed public point (base64url, as WebPush stores it) of a VAPID private key.
