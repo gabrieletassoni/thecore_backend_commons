@@ -21,6 +21,11 @@ module BaseApplicationRecordConcern
 
     after_rollback :message_ko
 
+    # Record-change messages for this class and its subclasses (BC-024, #22): any model or ATOM can
+    # set it to false. Users and roles are never announced: off for User and Role, so a subclass of
+    # User (an Admin STI child) inherits it off.
+    class_attribute :broadcast_record_changes, instance_accessor: false, default: %w[User Role].exclude?(name)
+
     cattr_accessor :json_attrs
     self.json_attrs = ::ThecoreBackendCommons.smart_merge (json_attrs || {}), {
       methods: [:assets_paths, :rich_content_html],
@@ -74,13 +79,9 @@ module BaseApplicationRecordConcern
   end
 
   def broadcast_record_change(**outcome)
-    return if broadcast_excluded_model?
+    return unless self.class.broadcast_record_changes
 
     ThecoreBackendCommons::ActivityLog.broadcast(self, **outcome)
-  end
-
-  def broadcast_excluded_model?
-    ["User", "Role"].include?(self.class.name)
   end
 
   def detect_action

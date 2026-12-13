@@ -100,7 +100,7 @@ consumer.subscriptions.create("ActivityLogChannel", {
 ### Message
 
 One message per created, updated or destroyed record (and per failed validation), for every model
-except `User` and `Role`:
+except users, roles and the models the backend switches off:
 
 ```json
 {

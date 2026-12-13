@@ -177,7 +177,7 @@ mytrack-default and the four mywarehouse hosts); the frontends per `docs/fronten
 | BC-021 | data integrity | disputed: [#23](https://github.com/gabrieletassoni/thecore_backend_commons/issues/23) | existing, not id-named: `test/models/record_change_after_rollback_test.rb`, `test/channels/solid_cable_delivery_test.rb` |
 | BC-022 | data integrity | confirmed | `test/models/record_change_after_rollback_test.rb` |
 | BC-023 | data integrity | confirmed | `test/models/record_change_broadcast_failure_test.rb` |
-| BC-024 | security | disputed: [#22](https://github.com/gabrieletassoni/thecore_backend_commons/issues/22) | existing, not id-named: `test/models/record_change_broadcast_test.rb` |
+| BC-024 | security | confirmed | `test/models/record_change_switch_test.rb` |
 | BC-025 | security | confirmed | `test/channels/activity_log_channel_test.rb` |
 | BC-026 | other | confirmed | `test/channels/activity_log_channel_test.rb` |
 | BC-027 | host contract | disputed: [#24](https://github.com/gabrieletassoni/thecore_backend_commons/issues/24) | |
@@ -226,8 +226,13 @@ errors), one error line
 `[ActivityLog] record-change message not sent for <Model>#<id>: <Class>: <message>` is logged and
 `Rails.error.report(e, handled: true, context: { model:, id: })` is called once per message.
 
-**BC-024 Users and roles are never announced.** *Today*: Given broadcasting is on, when a record whose class
-name is exactly `"User"` or `"Role"` changes, then nothing is broadcast. *Intended* (maintainer, 2026-12-13, [#22](https://github.com/gabrieletassoni/thecore_backend_commons/issues/22)): a class attribute `broadcast_record_changes` (default `true`) that any model or ATOM can set to `false`, inherited by subclasses; `User` and `Role` have it `false`, so `Admin < User` is not announced either.
+**BC-024 A class-level switch, off for users and roles.** Given broadcasting is on, then every
+model with `BaseApplicationRecordConcern` has the class attribute `broadcast_record_changes`
+(default `true`) and is announced; a model or ATOM that sets `self.broadcast_record_changes = false`
+is not announced, nor are its subclasses; `User` and `Role` have it `false`, so a user, a role or a
+record of a `User` subclass (`AdminUserProbe < User`) is never announced. Fixed in 3.19.0 (#22):
+before it, only classes named exactly `"User"` or `"Role"` were skipped, so a `User` subclass was
+announced and no other model could opt out.
 
 **BC-025 Who may subscribe.** Given broadcasting is on, when any connection (any authenticated user;
 the channel itself does not look at `current_user`) subscribes to `ActivityLogChannel`, then it

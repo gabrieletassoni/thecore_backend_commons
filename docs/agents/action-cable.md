@@ -66,7 +66,9 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
   (`after_rollback`) and `validation_ko` (`after_validation`) broadcast nothing, and
   `ActivityLogChannel#subscribed` rejects the subscription.
 - **On:** the channel streams the `"messages"` room (`ActivityLog::ROOM`) to every authenticated
-  connection, and each change of a model other than `User`/`Role` sends
+  connection, and each change of a model whose class attribute `broadcast_record_changes` is true
+  (the default; `false` for `User`, `Role` and their subclasses, and for any model or ATOM that sets
+  `self.broadcast_record_changes = false`: 3.19.0, #22) sends
   `ActivityLog.message`: `{topic: :record, action, class, id, success, valid, errors}`. **Never
   the record or any attribute**: the room has no per-user authorization, so clients read the data
   through the REST API, where CanCan applies. `validation_ko` reports `create` for a new record and
