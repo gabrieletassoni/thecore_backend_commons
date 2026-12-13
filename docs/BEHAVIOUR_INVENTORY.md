@@ -471,7 +471,7 @@ seeds (`port 587`, `authentication "none"`, `enable_starttls_auto true`).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-046 | external integrations | confirmed | |
+| BC-046 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
 | BC-047 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
 | BC-048 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
 | BC-049 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
