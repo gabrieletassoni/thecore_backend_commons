@@ -14,7 +14,7 @@ class ThecoreBackendCommons::InstallGeneratorTest < Rails::Generators::TestCase
     YAML.safe_load(File.read(File.join(destination_root, "config/cable.yml")))
   end
 
-  test "writes config/cable.yml: Solid Cable in production, async in development, test in test" do
+  test "BC-043 writes config/cable.yml: Solid Cable in production, async in development, test in test" do
     run_generator
 
     assert_equal(
@@ -27,7 +27,7 @@ class ThecoreBackendCommons::InstallGeneratorTest < Rails::Generators::TestCase
     )
   end
 
-  test "replaces a host's Redis cable.yml" do
+  test "BC-043 replaces a host's Redis cable.yml" do
     FileUtils.mkdir_p(File.join(destination_root, "config"))
     File.write(File.join(destination_root, "config/cable.yml"), <<~YAML)
       redis: &redis
@@ -46,7 +46,7 @@ class ThecoreBackendCommons::InstallGeneratorTest < Rails::Generators::TestCase
     assert_equal "solid_cable", cable_yml.dig("production", "adapter")
   end
 
-  test "the written file is the one the dummy app runs on" do
+  test "BC-043 the written file is the one the dummy app runs on" do
     run_generator
 
     dummy = YAML.safe_load(File.read(File.expand_path("../dummy/config/cable.yml", __dir__)))
