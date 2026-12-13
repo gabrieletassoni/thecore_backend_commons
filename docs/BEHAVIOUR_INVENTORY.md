@@ -290,7 +290,7 @@ this gem's tests calls `PushNotificationChannel.broadcast_to`.
 | BC-038 | host contract | confirmed | `test/jobs/push_dispatch_job_test.rb` |
 | BC-039 | security | disputed: [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
 | BC-040 | host contract | disputed: [#25](https://github.com/gabrieletassoni/thecore_backend_commons/issues/25) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
-| BC-041 | external integrations | disputed: [#26](https://github.com/gabrieletassoni/thecore_backend_commons/issues/26) | |
+| BC-041 | external integrations | confirmed | `test/db/seeds_test.rb` |
 | BC-042 | data integrity | confirmed | `test/services/push_vapid_test.rb` |
 
 
@@ -369,13 +369,15 @@ no stream; both parameters → `subscriber_id` decides; neither → confirmed, n
 Action Cable's `Channel.broadcast_to`. Nothing in the ecosystem calls it, and `dispatch` does not
 broadcast. *Intended* (maintainer, 2026-12-13, [#25](https://github.com/gabrieletassoni/thecore_backend_commons/issues/25)): `PushNotificationService.dispatch` broadcasts the Web Push payload of BC-033 (`id, title, body, sent_at, type, url, icon`, nil keys dropped) to `"push_notifications_subscriber_<id>"` after every Web Push attempt, successful or failed, through a new method (e.g. `broadcast_message`); `broadcast_to` is no longer overridden, so Action Cable's own works again.
 
-**BC-041 VAPID keys are seeded once.** *Today*: Given `db/seeds.rb`, when it runs on an installation without
-a non-blank `vapid.public_key`, then a new pair is generated with `WebPush.generate_key` and saved
-with `save_setting` (`public_key` 88 characters, `private_key` 44), printing
-`"  Generated new VAPID key pair"`; `contact_email` (`""`) and `max_messages_per_subscriber`
-(`"500"`) are written only when their row is absent. Run again, nothing changes. With a blank
-`public_key` and an existing `private_key`, the new public key is written and the old private key
-kept (`save_setting` never overwrites a value). *Intended* (maintainer, 2026-12-13, [#26](https://github.com/gabrieletassoni/thecore_backend_commons/issues/26)): when `vapid.public_key` is blank, both keys of the new pair are written directly (not through `save_setting`) and the seed prints that every browser must re-subscribe.
+**BC-041 VAPID keys are seeded as one pair.** Given `db/seeds.rb`, when it runs on an installation
+without a non-blank `vapid.public_key`, then a new pair is generated with `WebPush.generate_key`
+and both keys are written directly, overwriting whatever was there (`public_key` 88 characters,
+`private_key` 44, the public key derived from the private one), printing
+`"  Generated new VAPID key pair: every browser must subscribe again (existing push subscriptions stop working)"`;
+`contact_email` (`""`) and `max_messages_per_subscriber` (`"500"`) are written only when their row
+is absent. Run again, nothing changes. Fixed in 3.19.0 (#26): before it, the keys went through
+`save_setting`, so with a blank `public_key` and an existing `private_key` the new public key was
+written next to the old private key (a pair that never worked), with no word about re-subscribing.
 
 **BC-042 Regenerating the keys orphans the browsers.** Given subscribers registered with the old
 public key, when the VAPID pair changes, then every push to them fails (read only: the browsers must

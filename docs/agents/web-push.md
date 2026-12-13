@@ -66,7 +66,7 @@ Key interface:
 | `contact_email` | Contact email for VAPID `sub` claim | `""` |
 | `max_messages_per_subscriber` | PushMessage retention limit per subscriber | `"500"` |
 
-Keys are generated automatically at `db:seed` if absent. **Regenerating keys invalidates all existing PushSubscribers** — browsers must re-subscribe.
+Keys are generated automatically at `db:seed` when `vapid.public_key` is blank: both keys of the new pair are written directly, overwriting a leftover private key (since 3.19.0, #26; before it `save_setting` kept the old private key next to the new public one), and the seed prints that every browser must subscribe again. **Regenerating keys invalidates all existing PushSubscribers** — browsers must re-subscribe.
 
 ## Migrations
 
