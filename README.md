@@ -211,12 +211,12 @@ Le impostazioni SMTP sono salvate in `ThecoreSettings` (namespace `:smtp`) e ven
 | Chiave              | Descrizione                                                                 |
 | ------------------- | --------------------------------------------------------------------------- |
 | `address`           | Indirizzo del server SMTP (obbligatorio per abilitare la consegna)          |
-| `port`              | Porta (default `587`); impostare `465` per SMTPS (SSL implicito)           |
+| `port`              | Porta (vuota o non numerica: `587`); impostare `465` per SMTPS (SSL implicito) |
 | `domain`            | Dominio HELO                                                                |
 | `user_name`         | Username per l'autenticazione                                               |
-| `password`          | Password per l'autenticazione                                               |
-| `authentication`    | `plain`, `login`, `cram_md5`, oppure `none`/vuoto per disabilitare l'auth  |
-| `enable_starttls_auto` | Impostare a `false`, `f`, `0` o `no` per disabilitare STARTTLS. Ignorato se `port` è `465` (SMTPS usa TLS implicito). |
+| `password`          | Password per l'autenticazione (usata così com'è: gli spazi non vengono tolti) |
+| `authentication`    | `plain`, `login`, `cram_md5` (maiuscole o minuscole), oppure `none`/vuoto per disabilitare l'auth |
+| `enable_starttls_auto` | Impostare a `false`, `f`, `0`, `no`, `off` o `n` per disabilitare STARTTLS. Ignorato se `port` è `465` (SMTPS usa TLS implicito). |
 | `from`              | Indirizzo mittente                                                          |
 
 **Nota porta 465 (SMTPS):** la connessione viene wrappata in SSL dal primo byte. Impostare `enable_starttls_auto` a `false` non è sufficiente: occorre usare la porta `465` affinché `SmtpConfig` abiliti automaticamente `tls: true`. Le due modalità (SMTPS e STARTTLS) sono mutuamente esclusive — mescolarle causa un `Net::ReadTimeout`.

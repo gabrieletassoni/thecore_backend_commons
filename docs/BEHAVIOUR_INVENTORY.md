@@ -472,14 +472,14 @@ seeds (`port 587`, `authentication "none"`, `enable_starttls_auto true`).
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | BC-046 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
-| BC-047 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
-| BC-048 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
-| BC-049 | external integrations | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
-| BC-050 | security | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
+| BC-047 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
+| BC-048 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
+| BC-049 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
+| BC-050 | security | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
 | BC-051 | host contract | disputed: [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17) | |
 | BC-052 | other | disputed: [#16](https://github.com/gabrieletassoni/thecore_backend_commons/issues/16) | |
 | BC-053 | other | disputed: [#16](https://github.com/gabrieletassoni/thecore_backend_commons/issues/16) | |
-| BC-054 | host contract | disputed: [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15) | |
+| BC-054 | host contract | confirmed | `test/db/seeds_test.rb` |
 
 
 **BC-046 Delivery options from the settings.** Given no `smtp` rows, when
@@ -488,20 +488,25 @@ seeds (`port 587`, `authentication "none"`, `enable_starttls_auto true`).
 `domain: "example.com"`: every string is stripped and a blank one dropped. The settings are read on
 every call (no restart).
 
-**BC-047 The port chooses the TLS mode.** *Today*: Given `smtp.port` `"465"`, then `tls: true,
+**BC-047 The port chooses the TLS mode.** Given `smtp.port` `"465"`, then `tls: true,
 enable_starttls_auto: false` (also with `enable_starttls_auto "true"`); `"587"`, `"25"`, `"2525"`
-→ that port, `tls: false`; no row → 587; `""` (the seeded value) or `"abc"` → port `0`. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15)): blank or non-numeric → 587.
+→ that port, `tls: false`; no row, `""` (the seeded value), `" "` or `"abc"` → 587. Fixed in 3.19.0
+(#15): before it, `""` or `"abc"` gave port `0`.
 
-**BC-048 Credentials only with an authentication.** *Today*: Given `authentication` blank or `"none"`, then
-no `authentication`, `user_name` or `password` key is returned even when set; `"plain"` →
-`authentication: :plain` with `user_name` and `password`; `"LOGIN"` → `:LOGIN` (case kept). *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15)): the authentication is downcased: `"LOGIN"` → `:login`.
+**BC-048 Credentials only with an authentication.** Given `authentication` blank, `"none"` or
+`"NONE"`, then no `authentication`, `user_name` or `password` key is returned even when set;
+`"plain"` → `authentication: :plain` with `user_name` and `password`; `"LOGIN"` → `:login` (the
+value is downcased). Fixed in 3.19.0 (#15): before it, the case was kept (`"LOGIN"` → `:LOGIN`,
+which Net::SMTP does not know).
 
-**BC-049 STARTTLS switch.** *Today*: Given a non-465 port, then `enable_starttls_auto` is `false` for
-`"false"`, `"False"`, `"f"`, `"0"`, `"no"` (case-insensitive, trimmed) and `true` for anything else
-(`"off"`, `"n"`, `""`, no row). *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15)): `"off"` and `"n"` also give `false`.
+**BC-049 STARTTLS switch.** Given a non-465 port, then `enable_starttls_auto` is `false` for
+`"false"`, `"False"`, `"f"`, `"0"`, `"no"`, `"off"`, `"n"` (case-insensitive, trimmed) and `true` for
+anything else (`"true"`, `"yes"`, `""`, no row). Fixed in 3.19.0 (#15): before it, `"off"` and `"n"`
+kept it on.
 
-**BC-050 The password is trimmed.** *Today*: Given `password " p w "` and `authentication "plain"`, then
-`password: "p w"`. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15)): the password is never stripped: `" p w "` stays `" p w "`.
+**BC-050 The password is taken as written.** Given `password " p w "` and `authentication "plain"`,
+then `password: " p w "` (never stripped; a blank one is dropped), while `user_name " u "` → `"u"`.
+Fixed in 3.19.0 (#15): before it, the password was stripped (`"p w"`).
 
 **BC-051 Mailers that include SmtpDeliverable.** *Today*: Given a mailer with `include SmtpDeliverable`, when
 it builds a mail and `smtp.address` is set (`"smtp.example.com"`, `port "2525"`), then the message's
@@ -523,11 +528,13 @@ returns `true`; a delivery error prints `ERROR: <Class>: <message>` (e.g.
 (or without the argument), then it runs the tester and exits with status 1 when it returns `false`;
 an `ArgumentError` aborts the task (status 1, read only). *Intended* (maintainer, 2026-12-13, [#16](https://github.com/gabrieletassoni/thecore_backend_commons/issues/16)): a missing recipient or address prints `ERROR: <message>` and the tester returns `false`, so the task exits 1 without a stack trace.
 
-**BC-054 SMTP keys are seeded blank.** *Today*: Given `db/seeds.rb` on a new installation, then the rows
-`smtp.delivery_method`, `from`, `address`, `port`, `domain`, `user_name`, `password`,
-`authentication`, `enable_starttls_auto` exist with `raw: ""` (thecore_auth_commons ≥ 3.14.0,
-AUTH-014), and an existing value is never overwritten; `delivery_options` then answers
-`{ port: 0, tls: false, enable_starttls_auto: true }`. `smtp.delivery_method` is read by nothing. *Intended* (maintainer, 2026-12-13, [#15](https://github.com/gabrieletassoni/thecore_backend_commons/issues/15)): `smtp.delivery_method` is no longer seeded (existing rows untouched); with the blank rows `delivery_options` answers `{ port: 587, tls: false, enable_starttls_auto: true }` (BC-047).
+**BC-054 SMTP keys are seeded blank.** Given `db/seeds.rb` on a new installation, then the rows
+`smtp.from`, `address`, `port`, `domain`, `user_name`, `password`, `authentication`,
+`enable_starttls_auto` exist with `raw: ""` (thecore_auth_commons ≥ 3.14.0, AUTH-014), an existing
+value is never overwritten, and an existing `smtp.delivery_method` row is left untouched;
+`delivery_options` then answers `{ port: 587, tls: false, enable_starttls_auto: true }` (BC-047).
+Fixed in 3.19.0 (#15): before it, `smtp.delivery_method` (read by nothing) was seeded too, and the
+blank rows gave `port: 0`.
 
 ## Time zone aware attributes
 

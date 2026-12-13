@@ -19,4 +19,4 @@ Include in ActionMailer subclasses to configure SMTP from `ThecoreSettings` at s
 
 ## SMTP settings (ns: `:smtp`)
 
-`address`, `port`, `domain`, `user_name`, `password`, `authentication`, `enable_starttls_auto`, `from`, `delivery_method`
+`address`, `port`, `domain`, `user_name`, `password`, `authentication`, `enable_starttls_auto`, `from`, all seeded blank. `smtp.delivery_method` is no longer seeded (3.19.0, #15: nothing reads it; existing rows are left alone). `SmtpConfig.delivery_options`: port blank or non-numeric → 587, 465 → SMTPS (`tls: true`, no STARTTLS); `authentication` downcased, `none`/blank → no credentials; STARTTLS off for `false`/`f`/`0`/`no`/`off`/`n`; every string stripped except the password (BC-046..BC-050).
