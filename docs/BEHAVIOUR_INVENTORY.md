@@ -564,7 +564,7 @@ functions in `app/lib/analytics_extract_csv.rb`, `app/lib/punch_clock_sql.rb`,
 | BC-055 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
 | BC-056 | data integrity | confirmed | `test/models/time_zone_aware_test.rb` |
 | BC-057 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
-| BC-058 | host contract | disputed: [#32](https://github.com/gabrieletassoni/thecore_backend_commons/issues/32) | |
+| BC-058 | host contract | confirmed | `test/models/server_time_zone_test.rb` |
 | BC-059 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
 
 
@@ -589,10 +589,14 @@ column), so no data migration was needed. Fixed in 3.19.0 (#31): before it, any 
 (no `main.time_zone`) or an unknown zone it is the UTC value unchanged; `sent_at_server_tz` uses
 only the server zone. A nil field gives `nil` for both.
 
-**BC-058 The server zone.** *Today*: When `TimeZoneAware.server_time_zone`, then it returns
-`Settings.ns(:main).time_zone` or `nil` when blank, as stored (an unknown name is returned as is and
-`localize` leaves the value unshifted). The namespace is loaded once per process (thecore_settings):
-a `main.time_zone` row created after the first read is not seen in that process. *Intended* (maintainer, 2026-12-13, [#32](https://github.com/gabrieletassoni/thecore_backend_commons/issues/32)): the `main.time_zone` row is read directly with a 60 s per-process cache, as `ActivityLog` does (forgotten at once in the process that saves a `main` setting): a new or changed value is seen within 60 s without a restart.
+**BC-058 The server zone.** When `TimeZoneAware.server_time_zone`, then it returns the raw value of
+the `main.time_zone` row, or `nil` when absent or blank, as stored (an unknown name such as
+`"Mars/Base"` is returned as is and `localize` leaves the value unshifted). The row is read directly
+at most once per 60 seconds per process (`CACHE_SECONDS`, no query in between); saving or destroying
+any `main` setting forgets it at once in that process (`TimeZoneAware::SettingHook`), a value written
+by another process is seen within 60 s, without a restart; `TimeZoneAware.reset!` forgets it by hand.
+Fixed in 3.19.0 (#32): before it, the value came from thecore_settings' `Settings.ns(:main)`, loaded
+once per process, so a row created or changed after the first read was never seen until a restart.
 
 **BC-059 The module functions.** `TimeZoneAware.localize(value, zone_name)`: `nil` value → `nil`;
 `"Europe/Rome"` → `2026-07-01 12:00:00 +0200` for 10:00 UTC; blank, `"+02:00"`, `"2"` or unknown

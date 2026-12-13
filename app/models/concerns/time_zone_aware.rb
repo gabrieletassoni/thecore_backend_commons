@@ -31,10 +31,41 @@ module TimeZoneAware
     end
   end
 
+  # main.time_zone is read at most once per this many seconds per process; the process that saves a
+  # main setting forgets it at once (SettingHook), the others see a change within this delay (BC-058).
+  CACHE_SECONDS = 60
+
+  # Included into ThecoreSettings::Setting (config/initializers/activity_log.rb).
+  module SettingHook
+    extend ActiveSupport::Concern
+
+    included do
+      after_commit :forget_server_time_zone, if: -> { ns.to_s == 'main' }
+    end
+
+    private
+
+    def forget_server_time_zone
+      TimeZoneAware.reset!
+    end
+  end
+
   # The deployment-wide IANA time zone identifier (ThecoreSettings ns: :main, key: :time_zone),
-  # or nil when unset — callers treat a nil zone as "leave the UTC value unshifted".
+  # or nil when unset — callers treat a nil zone as "leave the UTC value unshifted". Read directly,
+  # not through thecore_settings' per-process namespace cache, which never saw a later change.
   def self.server_time_zone
-    ::Settings.ns(:main).time_zone.presence
+    now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    cached = @server_time_zone
+    return cached[:value] if cached && now < cached[:expires_at]
+
+    value = ThecoreSettings::Setting.where(ns: 'main', key: 'time_zone').pick(:raw).presence
+    @server_time_zone = { value: value, expires_at: now + CACHE_SECONDS }
+    value
+  end
+
+  # Forgets the cached server zone: the next server_time_zone reads it again.
+  def self.reset!
+    @server_time_zone = nil
   end
 
   # NULL-safe: localizes +value+ (a UTC datetime) to +zone_name+, or returns it
