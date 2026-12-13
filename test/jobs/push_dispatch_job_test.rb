@@ -15,7 +15,7 @@ class PushDispatchJobTest < ActiveJob::TestCase
     User.delete_all
   end
 
-  test "calls PushNotificationService.dispatch with the subscriber and message" do
+  test "BC-038 calls PushNotificationService.dispatch with the subscriber and message" do
     dispatched = []
     ThecoreBackendCommons::PushNotificationService.stub(:dispatch, ->(sub, msg) { dispatched << [sub.id, msg.id] }) do
       PushDispatchJob.new.perform(@message.id)
@@ -23,13 +23,13 @@ class PushDispatchJobTest < ActiveJob::TestCase
     assert_equal [[@subscriber.id, @message.id]], dispatched
   end
 
-  test "does nothing when message is not found" do
+  test "BC-038 does nothing when message is not found" do
     assert_nothing_raised do
       PushDispatchJob.new.perform(0)
     end
   end
 
-  test "queues on the queue the Solid Queue worker polls, notset_default without COMPOSE_PROJECT_NAME" do
+  test "BC-038 queues on the queue the Solid Queue worker polls, notset_default without COMPOSE_PROJECT_NAME" do
     previous = ENV["COMPOSE_PROJECT_NAME"]
     ENV["COMPOSE_PROJECT_NAME"] = "acme"
     assert_equal "acme_default", PushDispatchJob.new.queue_name

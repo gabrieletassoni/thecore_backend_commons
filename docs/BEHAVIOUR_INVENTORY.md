@@ -277,21 +277,21 @@ this gem's tests calls `PushNotificationChannel.broadcast_to`.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-028 | data integrity | confirmed | existing, not id-named: `test/models/push_subscriber_test.rb` |
-| BC-029 | data integrity | confirmed | existing, not id-named: `test/models/push_subscriber_test.rb` |
+| BC-028 | data integrity | confirmed | `test/models/push_subscriber_test.rb` |
+| BC-029 | data integrity | confirmed | `test/models/push_subscriber_test.rb` |
 | BC-030 | data integrity | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/push_message_test.rb` |
 | BC-031 | data integrity | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/push_message_test.rb` |
 | BC-032 | host contract | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/base_application_record_concern_registration_test.rb` |
 | BC-033 | external integrations | disputed: [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27) | existing, not id-named: `test/services/push_notification_service_test.rb` |
-| BC-034 | external integrations | confirmed | existing, not id-named: `test/services/push_notification_service_test.rb` |
+| BC-034 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
 | BC-035 | external integrations | disputed: [#29](https://github.com/gabrieletassoni/thecore_backend_commons/issues/29) | |
 | BC-036 | data integrity | disputed: [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27) | existing, not id-named: `test/services/push_notification_service_test.rb` |
 | BC-037 | external integrations | disputed: [#29](https://github.com/gabrieletassoni/thecore_backend_commons/issues/29) | |
-| BC-038 | host contract | confirmed | existing, not id-named: `test/jobs/push_dispatch_job_test.rb` |
+| BC-038 | host contract | confirmed | `test/jobs/push_dispatch_job_test.rb` |
 | BC-039 | security | disputed: [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
 | BC-040 | host contract | disputed: [#25](https://github.com/gabrieletassoni/thecore_backend_commons/issues/25) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
 | BC-041 | external integrations | disputed: [#26](https://github.com/gabrieletassoni/thecore_backend_commons/issues/26) | |
-| BC-042 | data integrity | confirmed | |
+| BC-042 | data integrity | confirmed | `test/services/push_vapid_test.rb` |
 
 
 **BC-028 Subscribing a browser.** Given a user, when

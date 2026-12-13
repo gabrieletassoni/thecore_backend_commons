@@ -1,55 +1,56 @@
-require "test_helper"
-require "bcrypt"
+# frozen_string_literal: true
 
+require "test_helper"
+
+# Web Push subscribers (BC-028, BC-029).
 class PushSubscriberTest < ActiveSupport::TestCase
-  def setup
+  setup do
     @user = create_user(email: "test@example.com")
   end
 
-  def teardown
-    PushSubscriber.delete_all
-    User.delete_all
+  test "BC-028 subscribe_for creates a row with the given values and no expiry" do
+    sub = PushSubscriber.subscribe_for(@user, endpoint: "https://e/1", p256dh: "k", auth: "a", user_agent: "ua")
+
+    assert sub.persisted?
+    assert_equal [@user.id, "https://e/1", "k", "a", "ua", nil],
+                 [sub.user_id, sub.endpoint, sub.p256dh, sub.auth, sub.user_agent, sub.expired_at]
   end
 
-  test "subscribe_for creates a record" do
-    sub = PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1", p256dh: "key", auth: "auth")
-    assert_not_nil sub.id
-    assert_equal "https://example.com/push/1", sub.endpoint
+  test "BC-028 the same endpoint updates the same row, for the caller, clearing omitted values and the expiry" do
+    first = PushSubscriber.subscribe_for(@user, endpoint: "https://e/1", p256dh: "k", auth: "a", user_agent: "ua")
+    first.expire!
+    other = create_user
+
+    again = PushSubscriber.subscribe_for(other, endpoint: "https://e/1", p256dh: "k2")
+
+    assert_equal first.id, again.id
+    assert_equal 1, PushSubscriber.where(endpoint: "https://e/1").count
+    assert_equal [other.id, "k2", nil, nil, nil],
+                 [again.user_id, again.p256dh, again.auth, again.user_agent, again.expired_at]
   end
 
-  test "active scope returns only non-expired" do
-    PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1")
-    expired = PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/2")
-    expired.expire!
-    assert_equal 1, PushSubscriber.active.count
+  test "BC-028 a blank endpoint or a nil user raises, and endpoints are unique" do
+    blank = assert_raises(ActiveRecord::RecordInvalid) { PushSubscriber.subscribe_for(@user, endpoint: "") }
+    assert_includes blank.record.errors.full_messages, "Endpoint can't be blank"
+
+    no_user = assert_raises(ActiveRecord::RecordInvalid) { PushSubscriber.subscribe_for(nil, endpoint: "https://e/2") }
+    assert_includes no_user.record.errors.full_messages, "User must exist"
+
+    PushSubscriber.subscribe_for(@user, endpoint: "https://e/3")
+    duplicate = PushSubscriber.new(user: @user, endpoint: "https://e/3")
+    assert_not duplicate.valid?
+    assert_includes duplicate.errors.full_messages, "Endpoint has already been taken"
+    assert PushSubscriber.connection.index_exists?(:push_subscribers, :endpoint, unique: true)
   end
 
-  test "subscribe_for with existing endpoint updates record" do
-    PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1", p256dh: "old_key")
-    PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1", p256dh: "new_key")
-    assert_equal 1, PushSubscriber.where(endpoint: "https://example.com/push/1").count
-    assert_equal "new_key", PushSubscriber.find_by(endpoint: "https://example.com/push/1").p256dh
-  end
+  test "BC-029 active returns the subscribers without expired_at, expire! sets it to now" do
+    active = PushSubscriber.subscribe_for(@user, endpoint: "https://e/1")
+    expired = PushSubscriber.subscribe_for(@user, endpoint: "https://e/2")
 
-  test "subscribe_for clears expired_at" do
-    sub = PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1")
-    sub.expire!
-    assert_not_nil sub.reload.expired_at
-    PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1")
-    assert_nil sub.reload.expired_at
+    freeze_time do
+      expired.expire!
+      assert_equal Time.current, expired.reload.expired_at
+    end
+    assert_equal [active], PushSubscriber.active.to_a
   end
-
-  test "endpoint must be present" do
-    sub = PushSubscriber.new(user: @user, endpoint: "")
-    assert_not sub.valid?
-    assert_includes sub.errors[:endpoint], "can't be blank"
-  end
-
-  test "expire! sets expired_at" do
-    sub = PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1")
-    assert_nil sub.expired_at
-    sub.expire!
-    assert_not_nil sub.reload.expired_at
-  end
-
 end

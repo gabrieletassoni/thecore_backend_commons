@@ -33,6 +33,7 @@ require "rails/test_help"
 require_relative "support/junit_report"
 require_relative "support/users"
 require_relative "support/cable_connection"
+require_relative "support/push_fixtures"
 
 # Load fixtures from the engine
 if ActiveSupport::TestCase.respond_to?(:fixture_path=)
