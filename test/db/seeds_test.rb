@@ -23,4 +23,40 @@ class SeedsTest < ActiveSupport::TestCase
     run_seeds
     assert_equal 'true', raw('action_cable', 'broadcast_record_changes')
   end
+
+  test 'BC-041 a new installation gets a VAPID pair and the defaults, and a reseed changes nothing' do
+    ThecoreSettings::Setting.where(ns: 'vapid').delete_all
+    output = run_seeds
+
+    assert_equal [88, 44], [raw('vapid', 'public_key').length, raw('vapid', 'private_key').length]
+    assert_equal ['', '500'], [raw('vapid', 'contact_email'), raw('vapid', 'max_messages_per_subscriber')]
+    assert_includes output, 'Generated new VAPID key pair'
+
+    before = ThecoreSettings::Setting.where(ns: 'vapid').order(:key).pluck(:key, :raw)
+    run_seeds
+    assert_equal before, ThecoreSettings::Setting.where(ns: 'vapid').order(:key).pluck(:key, :raw)
+  end
+
+  test 'BC-041 a blank public key with a private key left writes both keys of a new pair and asks to re-subscribe' do
+    ThecoreSettings::Setting.where(ns: 'vapid').delete_all
+    ThecoreSettings::Setting.create!(ns: 'vapid', key: 'public_key', raw: '')
+    ThecoreSettings::Setting.create!(ns: 'vapid', key: 'private_key', raw: 'old-private')
+
+    output = run_seeds
+
+    public_key = raw('vapid', 'public_key')
+    private_key = raw('vapid', 'private_key')
+    assert_not_equal 'old-private', private_key
+    assert_equal public_key, vapid_public_key_of(private_key), 'the two keys are one pair'
+    assert_match(/every browser must subscribe again/i, output)
+  end
+
+  private
+
+  # The uncompressed public point (base64url, as WebPush stores it) of a VAPID private key.
+  def vapid_public_key_of(private_key)
+    group = OpenSSL::PKey::EC::Group.new('prime256v1')
+    scalar = OpenSSL::BN.new(Base64.urlsafe_decode64(private_key), 2)
+    Base64.urlsafe_encode64(group.generator.mul(scalar).to_octet_string(:uncompressed))
+  end
 end

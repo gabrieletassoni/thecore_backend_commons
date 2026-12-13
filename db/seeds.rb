@@ -14,11 +14,15 @@ Thecore::Seed.save_setting :smtp, :enable_starttls_auto, ""
 
 puts "Loading ThecoreBackendCommons VAPID config"
 require "web-push"
+# A blank public key means no usable pair: both keys of a new pair are written directly, since
+# save_setting would keep a leftover private key that does not match the new public one (BC-041).
 unless ThecoreSettings::Setting.where(ns: :vapid, key: :public_key).where.not(raw: [nil, ""]).exists?
   vapid_key = WebPush.generate_key
-  Thecore::Seed.save_setting :vapid, :public_key, vapid_key.public_key
-  Thecore::Seed.save_setting :vapid, :private_key, vapid_key.private_key
-  puts "  Generated new VAPID key pair"
+  { public_key: vapid_key.public_key, private_key: vapid_key.private_key }.each do |key, value|
+    ThecoreSettings::Setting.find_or_initialize_by(ns: "vapid", key: key.to_s).update!(raw: value)
+  end
+  Settings.unload!
+  puts "  Generated new VAPID key pair: every browser must subscribe again (existing push subscriptions stop working)"
 end
 Thecore::Seed.save_setting :vapid, :contact_email, "" unless ThecoreSettings::Setting.where(ns: :vapid, key: :contact_email).exists?
 Thecore::Seed.save_setting :vapid, :max_messages_per_subscriber, "500" unless ThecoreSettings::Setting.where(ns: :vapid, key: :max_messages_per_subscriber).exists?

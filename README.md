@@ -47,7 +47,7 @@ Browser                   Rails backend
 
 ### Server configuration
 
-VAPID keys are generated automatically the first time `rails db:seed` runs. You only need to set the contact email via RailsAdmin → Settings:
+VAPID keys are generated automatically the first time `rails db:seed` runs (and again, as a new pair, whenever `vapid.public_key` is blank: every browser must then subscribe again). You only need to set the contact email via RailsAdmin → Settings:
 
 | ThecoreSettings key (`ns: :vapid`) | Purpose | Default |
 |------------------------------------|---------|---------|
