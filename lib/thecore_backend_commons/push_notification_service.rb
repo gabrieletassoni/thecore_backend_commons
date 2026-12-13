@@ -64,16 +64,32 @@ module ThecoreBackendCommons
 
     def vapid_options
       {
-        public_key: ThecoreSettings::Setting.where(ns: :vapid, key: :public_key).pluck(:raw).first,
-        private_key: ThecoreSettings::Setting.where(ns: :vapid, key: :private_key).pluck(:raw).first,
-        subject: "mailto:#{ThecoreSettings::Setting.where(ns: :vapid, key: :contact_email).pluck(:raw).first.presence || 'admin@example.com'}"
+        public_key: setting(:vapid, :public_key),
+        private_key: setting(:vapid, :private_key),
+        subject: "mailto:#{vapid_contact}"
       }
     end
 
+    # The VAPID subject's contact: vapid.contact_email, else smtp.from, else admin@example.com (BC-033).
+    def vapid_contact
+      setting(:vapid, :contact_email).presence || setting(:smtp, :from).presence || 'admin@example.com'
+    end
+
+    # vapid.max_messages_per_subscriber when it is a whole number of at least 1, else 500 (BC-036).
+    def message_limit
+      limit = Integer(setting(:vapid, :max_messages_per_subscriber).to_s.strip, 10, exception: false)
+      limit && limit >= 1 ? limit : MAX_MESSAGES_DEFAULT
+    end
+
+    def setting(namespace, key)
+      ThecoreSettings::Setting.where(ns: namespace, key: key).pick(:raw)
+    end
+
     def prune_old_messages
-      limit = ThecoreSettings::Setting.where(ns: :vapid, key: :max_messages_per_subscriber).pluck(:raw).first&.to_i || MAX_MESSAGES_DEFAULT
+      limit = message_limit
       count = @subscriber.push_messages.count
       return unless count > limit
+
       oldest_ids = @subscriber.push_messages.order(created_at: :asc).limit(count - limit).pluck(:id)
       PushMessage.where(id: oldest_ids).delete_all
     end

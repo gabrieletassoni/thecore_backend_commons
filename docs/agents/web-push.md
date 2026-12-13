@@ -64,8 +64,8 @@ Key interface:
 |-----|---------|---------|
 | `public_key` | VAPID public key (base64url) | generated at seed |
 | `private_key` | VAPID private key (base64url) | generated at seed |
-| `contact_email` | Contact email for VAPID `sub` claim | `""` |
-| `max_messages_per_subscriber` | PushMessage retention limit per subscriber | `"500"` |
+| `contact_email` | Contact email for VAPID `sub` claim; blank → `smtp.from`, else `admin@example.com` (3.19.0) | `""` |
+| `max_messages_per_subscriber` | PushMessage retention limit per subscriber; blank, non-numeric or below 1 → 500 (3.19.0; before it, 0: every message deleted) | `"500"` |
 
 Keys are generated automatically at `db:seed` when `vapid.public_key` is blank: both keys of the new pair are written directly, overwriting a leftover private key (since 3.19.0, #26; before it `save_setting` kept the old private key next to the new public one), and the seed prints that every browser must subscribe again. **Regenerating keys invalidates all existing PushSubscribers** — browsers must re-subscribe.
 

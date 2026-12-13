@@ -282,10 +282,10 @@ this gem's tests calls `PushNotificationChannel.broadcast_to`.
 | BC-030 | data integrity | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/push_message_test.rb` |
 | BC-031 | data integrity | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/push_message_test.rb` |
 | BC-032 | host contract | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/base_application_record_concern_registration_test.rb` |
-| BC-033 | external integrations | disputed: [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27) | existing, not id-named: `test/services/push_notification_service_test.rb` |
+| BC-033 | external integrations | confirmed | `test/services/push_notification_service_test.rb`, `test/services/push_vapid_test.rb` |
 | BC-034 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
 | BC-035 | external integrations | confirmed | `test/services/push_notification_service_test.rb`, `test/jobs/push_dispatch_job_test.rb` |
-| BC-036 | data integrity | disputed: [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27) | existing, not id-named: `test/services/push_notification_service_test.rb` |
+| BC-036 | data integrity | confirmed | `test/services/push_pruning_test.rb` |
 | BC-037 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
 | BC-038 | host contract | confirmed | `test/jobs/push_dispatch_job_test.rb` |
 | BC-039 | security | disputed: [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
@@ -322,13 +322,15 @@ no foreign key constraints. *Intended* (maintainer, 2026-12-13, [#28](https://gi
 has `push_subscribers` (`dependent: :destroy`) and `sent_push_messages` (`class_name: "PushMessage"`,
 `foreign_key: :sender_user_id`, `dependent: :destroy`); no other model gets them. *Intended* (maintainer, 2026-12-13, [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28)): `sent_push_messages` is `dependent: :nullify` (BC-030).
 
-**BC-033 Sending a push.** *Today*: Given a subscriber and a message, when
+**BC-033 Sending a push.** Given a subscriber that is not expired and a message, when
 `PushNotificationService.dispatch(subscriber, message)`, then `WebPush.payload_send` is called with
 `endpoint`, `p256dh`, `auth` of the subscriber, `message:` the JSON of
 `{ id, title, body, sent_at: <created_at ISO 8601>, type: <message_type>, url, icon }` without nil
-keys, and `vapid: { public_key:, private_key:, subject: "mailto:<vapid.contact_email>" }`
-(`"mailto:admin@example.com"` when blank; keys `nil` when unset); on success `sent_at` is set to now
-and the message is returned. The VAPID settings are read on every dispatch. *Intended* (maintainer, 2026-12-13, [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27)): the subject falls back to `smtp.from` when `vapid.contact_email` is blank, then to `admin@example.com`; `sent_at` stays the message's `created_at`.
+keys, and `vapid: { public_key:, private_key:, subject: "mailto:<contact>" }` where the contact is
+`vapid.contact_email`, else `smtp.from`, else `admin@example.com` (keys `nil` when unset); on
+success `sent_at` is set to now and the message is returned. The settings are read on every
+dispatch. Fixed in 3.19.0 (#27): before it, a blank `vapid.contact_email` went straight to
+`admin@example.com`.
 
 **BC-034 An expired subscription is retired.** Given the push service answers with
 `WebPush::ExpiredSubscription` or `WebPush::InvalidSubscription`, when `dispatch`, then the
@@ -346,11 +348,12 @@ monitor, `THECORE_JOB_RETRIES`); a sent message or an expired subscriber does no
 3.19.0 (#29): before it, the job ended successfully whatever happened, and a failed push left no
 trace outside the log.
 
-**BC-036 Old messages are pruned.** *Today*: Given `vapid.max_messages_per_subscriber` and a subscriber with
+**BC-036 Old messages are pruned.** Given `vapid.max_messages_per_subscriber` and a subscriber with
 more messages than the limit, when `dispatch` finishes (sent or expired), then the oldest by
 `created_at` are deleted (`delete_all`, no callbacks) down to the limit, the dispatched one included
-when it is among the oldest: `"2"` with four messages leaves two; no row → 500; `""` or `"abc"` →
-limit 0, every message of the subscriber is deleted. *Intended* (maintainer, 2026-12-13, [#27](https://github.com/gabrieletassoni/thecore_backend_commons/issues/27)): blank, non-numeric or below 1 (`""`, `"abc"`, `"0"`) → the default 500.
+when it is among the oldest: `"2"` with four messages leaves the two newest; no row, `""`, `"abc"`,
+`"0"` or a negative number → the default 500. Fixed in 3.19.0 (#27): before it, `""` or `"abc"`
+meant limit 0 and deleted every message of the subscriber.
 
 **BC-037 Expired subscribers are skipped.** Given an expired subscriber, when `dispatch` or
 `PushDispatchJob.perform_now(id)` runs for one of its messages, then no Web Push is attempted, the
