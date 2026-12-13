@@ -45,7 +45,7 @@ class RecordChangeAfterRollbackTest < ActiveSupport::TestCase
     PushSubscriber.new(user: @user, endpoint: "", p256dh: "p256dh-secret")
   end
 
-  test "an invalid save announces valid: false once, after its transaction is rolled back" do
+  test "BC-021 an invalid save announces valid: false once, after its transaction is rolled back" do
     capture { assert_not invalid_subscriber.save }
 
     assert_equal 1, @sent.size, @sent.inspect
@@ -59,7 +59,7 @@ class RecordChangeAfterRollbackTest < ActiveSupport::TestCase
     )
   end
 
-  test "an invalid update announces valid: false once, as an update, after the rollback" do
+  test "BC-021 an invalid update announces valid: false once, as an update, after the rollback" do
     subscriber = PushSubscriber.subscribe_for(@user, endpoint: "https://push.example.com/1", p256dh: "k", auth: "a")
     capture { assert_not subscriber.update(endpoint: "") }
 
@@ -67,7 +67,7 @@ class RecordChangeAfterRollbackTest < ActiveSupport::TestCase
                  @sent.map { |s| [s[:message]["action"], s[:message]["id"], s[:message]["valid"], s[:message]["success"], s[:in_transaction]] }
   end
 
-  test "an invalid save inside an outer transaction that commits announces valid: false after the commit" do
+  test "BC-021 an invalid save inside an outer transaction that commits announces valid: false after the commit" do
     capture do
       PushSubscriber.transaction do
         assert_not invalid_subscriber.save
@@ -78,7 +78,7 @@ class RecordChangeAfterRollbackTest < ActiveSupport::TestCase
     assert_equal [[false, false]], @sent.map { |s| [s[:message]["valid"], s[:in_transaction]] }
   end
 
-  test "an invalid save inside an outer transaction that rolls back announces valid: false after the rollback" do
+  test "BC-021 an invalid save inside an outer transaction that rolls back announces valid: false after the rollback" do
     capture do
       PushSubscriber.transaction do
         assert_not invalid_subscriber.save
@@ -89,7 +89,7 @@ class RecordChangeAfterRollbackTest < ActiveSupport::TestCase
     assert_equal [[false, false]], @sent.map { |s| [s[:message]["valid"], s[:in_transaction]] }
   end
 
-  test "a save rolled back for another reason still announces success: false, valid: true" do
+  test "BC-022 a save rolled back for another reason still announces success: false, valid: true" do
     capture do
       PushSubscriber.transaction do
         PushSubscriber.subscribe_for(@user, endpoint: "https://push.example.com/2", p256dh: "k", auth: "a")

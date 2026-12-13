@@ -169,17 +169,17 @@ mytrack-default and the four mywarehouse hosts); the frontends per `docs/fronten
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-016 | security | confirmed | existing, not id-named: `test/models/record_change_broadcast_test.rb`, `test/channels/activity_log_channel_test.rb` |
-| BC-017 | security | confirmed | existing, not id-named: `test/models/record_change_broadcast_test.rb` |
-| BC-018 | other | confirmed | existing, not id-named: `test/models/record_change_broadcast_test.rb` |
-| BC-019 | security | confirmed | existing, not id-named: `test/models/record_change_broadcast_test.rb` |
-| BC-020 | data integrity | confirmed | existing, not id-named: `test/models/record_change_broadcast_test.rb` |
+| BC-016 | security | confirmed | `test/models/record_change_broadcast_test.rb`, `test/channels/activity_log_channel_test.rb`, `test/db/seeds_test.rb` |
+| BC-017 | security | confirmed | `test/lib/thecore_backend_commons/activity_log_test.rb`, `test/models/record_change_broadcast_test.rb` |
+| BC-018 | other | confirmed | `test/models/record_change_broadcast_test.rb` |
+| BC-019 | security | confirmed | `test/models/record_change_broadcast_test.rb` |
+| BC-020 | data integrity | confirmed | `test/models/record_change_broadcast_test.rb` |
 | BC-021 | data integrity | disputed: [#23](https://github.com/gabrieletassoni/thecore_backend_commons/issues/23) | existing, not id-named: `test/models/record_change_after_rollback_test.rb`, `test/channels/solid_cable_delivery_test.rb` |
-| BC-022 | data integrity | confirmed | existing, not id-named: `test/models/record_change_after_rollback_test.rb` |
-| BC-023 | data integrity | confirmed | existing, not id-named: `test/models/record_change_broadcast_failure_test.rb` |
+| BC-022 | data integrity | confirmed | `test/models/record_change_after_rollback_test.rb` |
+| BC-023 | data integrity | confirmed | `test/models/record_change_broadcast_failure_test.rb` |
 | BC-024 | security | disputed: [#22](https://github.com/gabrieletassoni/thecore_backend_commons/issues/22) | existing, not id-named: `test/models/record_change_broadcast_test.rb` |
-| BC-025 | security | confirmed | existing, not id-named: `test/channels/activity_log_channel_test.rb` |
-| BC-026 | other | confirmed | existing, not id-named: `test/channels/activity_log_channel_test.rb` |
+| BC-025 | security | confirmed | `test/channels/activity_log_channel_test.rb` |
+| BC-026 | other | confirmed | `test/channels/activity_log_channel_test.rb` |
 | BC-027 | host contract | disputed: [#24](https://github.com/gabrieletassoni/thecore_backend_commons/issues/24) | |
 
 
