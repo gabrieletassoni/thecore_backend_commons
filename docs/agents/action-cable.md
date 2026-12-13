@@ -119,9 +119,12 @@ must be listed**, or its WebSocket is refused with `Request origin not allowed` 
 `CableConnectionConcern` is `include`d into the host's `ApplicationCable::Connection` (by
 `config/initializers/after_initialize.rb`) and identifies `current_user` for every WebSocket
 connection. `find_verified_user` tries, in order: an existing Warden/Devise session (cookie-based,
-e.g. RailsAdmin), a machine-to-machine token (bcrypt-compared against each user's
-`encrypted_access_token`; a token shaped like a JWT skips this step, and a digest that is not a valid
-bcrypt skips only its user: 3.19.0, #19), then a JWT.
+e.g. RailsAdmin), a machine-to-machine token with REST's rules (thecore-example-overrides'
+`AuthorizeMachine2Machine`, since 3.19.0, #19/#43): a token containing a dot is never one; else
+`users.access_token_digest = SHA256(token)` (one indexed lookup), else the legacy bcrypt
+`users.encrypted_access_token` (one comparison per user still holding one; an invalid hash skips
+only its user), which moves to the digest once accepted; both columns optional (a host without
+thecore-example-overrides has neither). Then a JWT.
 
 **The JWT signature is verified** (since 3.9.1), by the decoder registered in the **JWT decoder
 extension point** `ThecoreBackendCommons.jwt_decoder` (`lib/thecore_backend_commons/jwt_decoder.rb`,
@@ -138,11 +141,12 @@ checks. Until 3.16 this gem probed `defined?(::JsonWebToken)` instead; the two g
 taken by the hosts as a pair, or a host with model_driven_api falls back to the default and loses
 those two checks on the WebSocket. Before
 3.9.1 it decoded with verification disabled (`JWT.decode(m, key, false)`), so a token carrying any
-`user_id` but signed with an attacker-chosen key authenticated as that user. `test/channels/application_cable/connection_test.rb` (BC-001..BC-011, BC-015) and
-`jwt_decoder_test.rb` (BC-012..BC-014: the default decoder's accepted and refused tokens, its secret,
-a registered decoder) cover it. The dummy `users` table has no `encrypted_access_token` (that column comes from
-thecore-example-overrides, above this gem), so the default run covers a host without m2m tokens; the
-m2m test adds the column inside its own transaction.
+`user_id` but signed with an attacker-chosen key authenticated as that user. `test/channels/application_cable/connection_test.rb` (BC-001..BC-007), `m2m_token_test.rb`
+(BC-008..BC-011), `jwt_decoder_test.rb` (BC-012..BC-014: the default decoder's accepted and refused
+tokens, its secret, a registered decoder) and `locked_user_test.rb` (BC-015) cover it. The dummy
+`users` table has neither m2m column (they come from thecore-example-overrides, above this gem), so the
+default run covers a host without m2m tokens; the m2m tests add the columns inside their own
+transaction.
 
 **Locked users are refused** (3.12.0, private ticket 6051): whichever credential matched (session, m2m token,
 JWT), the user must pass `User#active_for_authentication?` (thecore_auth_commons >= 3.7.0, a gemspec

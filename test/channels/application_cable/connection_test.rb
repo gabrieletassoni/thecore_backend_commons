@@ -74,47 +74,4 @@ class ApplicationCable::ConnectionTest < ActionCable::Connection::TestCase
   test "BC-007 no session user and no token: rejected" do
     assert_reject_connection { connect }
   end
-
-  test "BC-008 an m2m token connects as its user, and is rejected once the user is locked" do
-    with_m2m_token_column do
-      @user.update!(encrypted_access_token: BCrypt::Password.create("m2m-secret"))
-
-      connect params: { token: "m2m-secret" }
-      assert_equal @user, connection.current_user
-
-      @user.update!(locked: true)
-      assert_reject_connection { connect params: { token: "m2m-secret" } }
-    end
-  end
-
-  test "BC-009 a corrupt m2m digest skips only that user" do
-    with_m2m_token_column do
-      @user.update!(encrypted_access_token: "not-a-bcrypt")
-      second = User.find(create_user.id)
-      second.update!(encrypted_access_token: BCrypt::Password.create("m2m-secret"))
-
-      connect params: { token: "m2m-secret" }
-      assert_equal second, connection.current_user
-    end
-  end
-
-  test "BC-011 a JWT-shaped token skips the m2m scan and goes to the JWT decoder" do
-    with_m2m_token_column do
-      @user.update!(encrypted_access_token: BCrypt::Password.create("aaa.bbb.ccc"))
-      assert_reject_connection { connect params: { token: "aaa.bbb.ccc" } }
-
-      connect params: { token: jwt_for(@user.id) }
-      assert_equal @user, connection.current_user
-    end
-  end
-
-  test "BC-010 without the m2m column only the JWT step runs and the transaction survives" do
-    assert_not User.column_names.include?("encrypted_access_token")
-
-    assert_reject_connection { connect params: { token: "m2m-secret" } }
-    assert User.exists?(@user.id), "the transaction is not aborted"
-
-    connect params: { token: jwt_for(@user.id) }
-    assert_equal @user, connection.current_user
-  end
 end
