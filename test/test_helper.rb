@@ -4,8 +4,8 @@ ENV["RAILS_ENV"] = "test"
 # devcontainer points it at the host's development Redis: the suite never sees it (no Redis on the
 # ATOM CI line).
 ENV.delete("REDIS_URL")
-# The WebSocket JWT is signed with SECRET_KEY_BASE (no credentials in the dummy app): CI has none,
-# so a run without it gets a throwaway one, as the host apps' CI does.
+# Rails.application.secret_key_base (which signs the WebSocket JWT) comes from SECRET_KEY_BASE: CI has
+# none, so a run without it gets a throwaway one, as the host apps' CI does.
 require "securerandom"
 ENV["SECRET_KEY_BASE"] ||= SecureRandom.hex(64)
 
