@@ -174,7 +174,7 @@ myfleet-default and the four mystore hosts); the frontends per `docs/frontend/ac
 | BC-018 | other | confirmed | `test/models/record_change_broadcast_test.rb` |
 | BC-019 | security | confirmed | `test/models/record_change_broadcast_test.rb` |
 | BC-020 | data integrity | confirmed | `test/models/record_change_broadcast_test.rb` |
-| BC-021 | data integrity | disputed: [#23](https://github.com/gabrieletassoni/thecore_backend_commons/issues/23) | existing, not id-named: `test/models/record_change_after_rollback_test.rb`, `test/channels/solid_cable_delivery_test.rb` |
+| BC-021 | data integrity | confirmed | `test/models/record_change_after_rollback_test.rb`, `test/models/record_change_broadcast_test.rb`, `test/channels/solid_cable_delivery_test.rb` |
 | BC-022 | data integrity | confirmed | `test/models/record_change_after_rollback_test.rb` |
 | BC-023 | data integrity | confirmed | `test/models/record_change_broadcast_failure_test.rb` |
 | BC-024 | security | confirmed | `test/models/record_change_switch_test.rb` |
@@ -208,12 +208,14 @@ value.
 `destroy` → `:destroy`. `update_columns`, `insert_all`, `delete` and `delete_all` announce nothing
 (no callbacks), e.g. model_driven_api's `PushMessage.insert_all` in `broadcast_push`.
 
-**BC-021 A failed validation is announced after its transaction.** *Today*: Given broadcasting is on, when a
-save fails validation, then one message `success: false, valid: false, errors: ["Endpoint can't be blank"]`
-(full messages, de-duplicated) leaves after the save's rollback, with `action: :create` for a new
-record and `:update` otherwise; inside an outer transaction it leaves when that one commits or rolls
-back; a plain `valid?` outside any transaction announces at once, once per call (two `valid?` → two
-messages). With Solid Cable it reaches the client as `valid: false`. *Intended* (maintainer, 2026-12-13, [#23](https://github.com/gabrieletassoni/thecore_backend_commons/issues/23)): only a failed save (`save`, `save!`, `create`, `update`) announces `valid: false`, after its rollback as above; a bare `valid?` or `invalid?` announces nothing.
+**BC-021 A failed save is announced after its transaction.** Given broadcasting is on, when a
+`save`, `save!`, `create` or `update` fails validation, then one message
+`success: false, valid: false, errors: ["Endpoint can't be blank"]` (full messages, de-duplicated)
+leaves after the save's rollback, with `action: :create` for a new record and `:update` otherwise;
+inside an outer transaction it leaves when that one commits or rolls back. A bare `valid?` or
+`invalid?` announces nothing. With Solid Cable it reaches the client as `valid: false`. Fixed in
+3.19.0 (#23): before it, a plain `valid?` outside a save announced at once, once per call (two
+`valid?` → two messages).
 
 **BC-022 A save rolled back for another reason.** Given broadcasting is on, when a valid save is
 rolled back (an exception or `ActiveRecord::Rollback` in the transaction), then the message is

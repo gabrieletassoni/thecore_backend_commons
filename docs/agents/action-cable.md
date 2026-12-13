@@ -76,7 +76,7 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
 - **`valid: false` leaves after the transaction around the save has ended** (#11): `validation_ko`
   captures the outcome and registers it on the open transaction (`current_transaction.after_rollback`
   and `.after_commit`), so it is sent once, after the invalid save's own ROLLBACK, or after the
-  caller's outer transaction commits or rolls back; outside any transaction (`valid?`) at once.
+  caller's outer transaction commits or rolls back. Only a failed `save`/`save!` (so `create`, `update`) announces it: a bare `valid?` or `invalid?` announces nothing (3.19.0, #23).
   Sent from inside the transaction, a Solid Cable broadcast written on the caller's connection
   (solid_cable < 4.1, verified on 4.0.2) is rolled back with the save; 4.1's writer thread uses its
   own connection, but the message no longer depends on that. Test:

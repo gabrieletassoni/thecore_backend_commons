@@ -100,4 +100,27 @@ class RecordChangeAfterRollbackTest < ActiveSupport::TestCase
     assert_equal [["create", false, true, false]],
                  @sent.map { |s| [s[:message]["action"], s[:message]["success"], s[:message]["valid"], s[:in_transaction]] }
   end
+
+  test "BC-021 a bare valid? or invalid? announces nothing" do
+    capture do
+      record = invalid_subscriber
+      assert_not record.valid?
+      assert record.invalid?
+      assert_not record.valid?
+    end
+
+    assert_empty @sent
+  end
+
+  test "BC-021 save!, create and update of an invalid record each announce valid: false once" do
+    subscriber = PushSubscriber.subscribe_for(@user, endpoint: "https://push.example.com/3", p256dh: "k", auth: "a")
+    capture do
+      assert_raises(ActiveRecord::RecordInvalid) { invalid_subscriber.save! }
+      assert_not PushSubscriber.create(user: @user, endpoint: "").persisted?
+      assert_not subscriber.update(endpoint: "")
+    end
+
+    assert_equal [%w[create false], %w[create false], %w[update false]],
+                 @sent.map { |s| [s[:message]["action"], s[:message]["valid"].to_s] }
+  end
 end
