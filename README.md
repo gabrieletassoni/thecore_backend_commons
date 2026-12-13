@@ -53,8 +53,8 @@ VAPID keys are generated automatically the first time `rails db:seed` runs (and 
 |------------------------------------|---------|---------|
 | `public_key` | VAPID public key (base64url) — send to browsers | generated at seed |
 | `private_key` | VAPID private key — never expose to clients | generated at seed |
-| `contact_email` | `mailto:` URI in VAPID `sub` claim | `""` (set this) |
-| `max_messages_per_subscriber` | PushMessage retention cap per subscriber | `"500"` |
+| `contact_email` | `mailto:` URI in VAPID `sub` claim (blank: `smtp.from`, else `admin@example.com`) | `""` (set this) |
+| `max_messages_per_subscriber` | PushMessage retention cap per subscriber (blank, non-numeric or below 1: 500) | `"500"` |
 
 > **Regenerating VAPID keys invalidates all existing `PushSubscriber` records.** Every registered browser must re-subscribe.
 

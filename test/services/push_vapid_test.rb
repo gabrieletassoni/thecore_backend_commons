@@ -21,4 +21,24 @@ class PushVapidTest < ActiveSupport::TestCase
     assert_equal [{ public_key: 'old-public', private_key: 'old-private' },
                   { public_key: 'new-public', private_key: 'new-private' }], used
   end
+
+  test 'BC-033 the VAPID subject is vapid.contact_email, else smtp.from, else admin@example.com' do
+    assert_equal 'mailto:admin@example.com', subject_sent
+
+    ThecoreSettings::Setting.create!(ns: 'smtp', key: 'from', raw: 'noreply@example.org')
+    assert_equal 'mailto:noreply@example.org', subject_sent
+
+    ThecoreSettings::Setting.create!(ns: 'vapid', key: 'contact_email', raw: 'push@example.org')
+    assert_equal 'mailto:push@example.org', subject_sent
+  end
+
+  private
+
+  def subject_sent
+    subject = nil
+    WebPush.stub(:payload_send, ->(**kwargs) { subject = kwargs[:vapid][:subject] }) do
+      ThecoreBackendCommons::PushNotificationService.dispatch(@subscriber, @message)
+    end
+    subject
+  end
 end
