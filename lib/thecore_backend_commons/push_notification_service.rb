@@ -14,14 +14,18 @@ module ThecoreBackendCommons
     # Sends the Web Push, unless the subscriber is expired (BC-037: nothing is attempted, the message
     # stays unsent). Any failure other than an expired subscription is logged and the message is
     # returned unsent (BC-035): PushDispatchJob turns that into a job failure.
+    # After every attempt, sent or failed, the same payload goes to the subscriber's Action Cable
+    # stream (PushNotificationChannel.broadcast_message, BC-040).
     def dispatch
       return @message if @subscriber.expired_at.present?
 
-      send_push
-      prune_old_messages
-      @message
-    rescue => e
-      Rails.logger.error("[PushNotificationService] dispatch failed: #{e.message}")
+      begin
+        send_push
+        prune_old_messages
+      rescue StandardError => e
+        Rails.logger.error("[PushNotificationService] dispatch failed: #{e.message}")
+      end
+      deliver_on_stream
       @message
     end
 
@@ -38,6 +42,12 @@ module ThecoreBackendCommons
       @message.update!(sent_at: Time.current)
     rescue WebPush::ExpiredSubscription, WebPush::InvalidSubscription
       @subscriber.expire!
+    end
+
+    def deliver_on_stream
+      PushNotificationChannel.broadcast_message(@subscriber, payload)
+    rescue StandardError => e
+      Rails.logger.error("[PushNotificationService] stream message not sent: #{e.class}: #{e.message}")
     end
 
     def payload

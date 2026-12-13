@@ -70,7 +70,17 @@ consumer.subscriptions.create(
 
 - A `user_id` that is not the connected user's, or a `subscriber_id` that is not theirs or is
   expired, streams nothing (no error: the subscription is confirmed but silent).
-- `message` is the `PushMessage` as JSON (title, body, data, …), the same content sent via Web Push.
+- `message` is the same payload the browser receives via Web Push, sent after every push attempt
+  (delivered or not), so the app shows it even where Web Push is blocked:
+
+  ```json
+  { "id": 42, "title": "…", "body": "…", "sent_at": "2026-07-01T10:00:00Z", "type": "communication",
+    "url": "/tasks/7", "icon": "/icon.png" }
+  ```
+
+  `url` and `icon` are left out when empty; `sent_at` is the message's creation time; `type` is
+  the message type (`"communication"` by default). Until 3.19.0 the backend never sent anything on
+  this channel.
 
 ## ActivityLogChannel (record changes)
 

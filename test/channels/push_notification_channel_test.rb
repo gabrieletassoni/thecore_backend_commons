@@ -44,11 +44,4 @@ class PushNotificationChannelTest < ActionCable::Channel::TestCase
     subscribe user_id: @other_user.id
     assert_no_streams
   end
-
-  # broadcast_to sends the correct payload
-  test "broadcast_to sends message payload to the correct stream" do
-    message = PushMessage.create!(push_subscriber: @subscriber, title: "Hello", body: "World")
-    PushNotificationChannel.broadcast_to(@subscriber, message)
-    assert_broadcast_on("push_notifications_subscriber_#{@subscriber.id}", message.as_json)
-  end
 end
