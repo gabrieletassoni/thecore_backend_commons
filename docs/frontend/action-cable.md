@@ -29,7 +29,8 @@ const consumer = createConsumer(`wss://${backendHost}/cable?token=${encodeURICom
 
 - Use the **current** JWT, the one the REST API last returned. The signature and the expiry are
   checked: an expired, forged or unsigned token is refused, and so is a locked user.
-- The backend checks the user **only when the connection opens**. Each time you reconnect (network
+- The backend checks the user **when the connection opens**, and closes the connections of a user
+  an administrator locks (since 3.19.0): the client then reconnects and is refused. Each time you reconnect (network
   drop, server restart, token renewal), build the URL again with the latest JWT: a consumer created
   with an old token keeps retrying with it and is refused every time.
 - After logout, `consumer.disconnect()`.

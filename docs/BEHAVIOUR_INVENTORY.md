@@ -56,7 +56,7 @@ thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/trac
 | BC-012 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-013 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-014 | host contract | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
-| BC-015 | security | disputed: [#20](https://github.com/gabrieletassoni/thecore_backend_commons/issues/20) | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
+| BC-015 | security | confirmed | `test/channels/application_cable/locked_user_test.rb` |
 
 
 **BC-001 The host's connection gets this authentication.** Given a host that defines
@@ -138,10 +138,14 @@ with both unset every JWT connection was rejected.
 returns `nil` or an Array → rejected. `decode_jwt` never raises: any `StandardError` from the
 decoder becomes `nil`.
 
-**BC-015 A locked user is refused at connect only.** *Today*: Given a user found by JWT or m2m token with
+**BC-015 A locked user is refused and disconnected.** Given a user found by JWT or m2m token with
 `active_for_authentication?` false (thecore_auth_commons' `User`: `locked: true`), when it
-connects, then the connection is rejected. A connection opened before the lock stays open until it
-drops (read only: Action Cable authenticates only on connect). *Intended* (maintainer, 2026-12-13, [#20](https://github.com/gabrieletassoni/thecore_backend_commons/issues/20)): when a `User` becomes locked (`after_commit` on `locked` turning `true`, in `ThecoreBackendCommonsUserConcern`), `ActionCable.server.remote_connections.where(current_user: user).disconnect` closes the connections they have open; the connect-time refusal stays.
+connects, then the connection is rejected. When a `User` becomes locked (`locked` saved as `true`,
+after the commit), then `ActionCable.server.remote_connections.where(current_user: user).disconnect`
+sends `{ type: "disconnect", reconnect: true }` on `"action_cable/<user's GlobalID>"`, closing every
+connection they have open in any process (the client's reconnect is then refused); a save that does
+not lock them sends nothing, and a failure to send is logged and reported, never failing the lock.
+Fixed in 3.19.0 (#20): before it, a connection opened before the lock stayed open until it dropped.
 
 ## Record-change messages
 
