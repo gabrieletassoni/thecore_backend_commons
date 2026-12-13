@@ -20,7 +20,7 @@ API serialization (`json_attrs`) and RailsAdmin configuration are applied from e
 **`PushMessage`** (`app/models/push_message.rb`):
 Records a push notification payload tied to a `PushSubscriber`. Created before dispatch; `sent_at` is populated after successful delivery.
 
-Fields: `push_subscriber_id` (FK), `title` (string, required), `body` (text, required), `url` (string, optional), `icon` (string, optional), `sent_at` (datetime), `received_at` (datetime), `read_at` (datetime), `sender_user_id` (FK to `users`, optional — null for system-generated notifications), `message_type` (string, default `"communication"` — `"communication"` for general notifications, `"message"` for direct user messages). Declares `sent_at`/`received_at`/`read_at` through `TimeZoneAware` (see `docs/agents/time-zone-aware.md`), gaining `sent_at_time_zone`/`received_at_time_zone`/`read_at_time_zone` columns.
+Fields: `push_subscriber_id` (FK), `title` (string, required), `body` (text, required), `url` (string, optional), `icon` (string, optional), `sent_at` (datetime), `received_at` (datetime), `read_at` (datetime), `sender_user_id` (a `users` id without constraint, optional — null for system-generated notifications, and set to null when the sender is destroyed: `User#sent_push_messages` is `dependent: :nullify` since 3.19.0, #28), `message_type` (string, default `"communication"` — `"communication"` for general notifications, `"message"` for direct user messages). Declares `sent_at`/`received_at`/`read_at` through `TimeZoneAware` (see `docs/agents/time-zone-aware.md`), gaining `sent_at_time_zone`/`received_at_time_zone`/`read_at_time_zone` columns.
 
 Associations: `belongs_to :sender, class_name: "User", foreign_key: :sender_user_id, optional: true`. Note: `sender_user_id` identifies the *human sender*; `user_id` in `push_subscribers` identifies the *recipient* — do not confuse the two.
 
@@ -72,7 +72,8 @@ Keys are generated automatically at `db:seed` when `vapid.public_key` is blank: 
 ## Migrations
 
 - `20260616000001_create_push_subscribers` — creates `push_subscribers` table with unique index on `endpoint`
-- `20260616000002_create_push_messages` — creates `push_messages` table with FK to `push_subscribers`
-- `20260625000001_add_sender_user_id_to_push_messages` — adds optional `sender_user_id` (FK to `users`) to `push_messages`
+- `20260616000002_create_push_messages` — creates `push_messages` table (`push_subscriber_id` indexed, no constraint until `20261213000001`)
+- `20260625000001_add_sender_user_id_to_push_messages` — adds optional, indexed `sender_user_id` (a `users` id, no constraint) to `push_messages`
 - `20260629000001_add_message_type_to_push_messages` — adds `message_type` string column (not null, default `"communication"`) to `push_messages`
 - `20260908000010_add_time_zone_columns_to_push_messages` — adds `sent_at_time_zone`/`received_at_time_zone`/`read_at_time_zone` string columns to `push_messages` (version deliberately picked past `myapp`'s own `2026090800000{1..9}` range — engine migration versions share one `schema_migrations` table across the whole host app, so they must be globally unique, not just unique within this gem)
+- `20261213000001_add_push_subscriber_foreign_key_to_push_messages` — deletes orphan `push_messages` (no subscriber), then adds the foreign key `push_messages.push_subscriber_id → push_subscribers` `ON DELETE CASCADE` (3.19.0, #28)

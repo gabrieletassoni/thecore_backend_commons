@@ -260,7 +260,7 @@ Browser push notifications with VAPID. Models `PushSubscriber` (`app/models/push
 (`lib/thecore_backend_commons/push_notification_service.rb`); `PushDispatchJob`
 (`app/jobs/push_dispatch_job.rb`); `PushNotificationChannel` (`app/channels/push_notification_channel.rb`);
 the `vapid` seeds (`db/seeds.rb:15-24`); the migrations `20260616000001`, `20260616000002`,
-`20260625000001`, `20260629000001`, `20260908000010`. The time zone columns of `PushMessage` are
+`20260625000001`, `20260629000001`, `20260908000010`, `20261213000001` (the foreign key of BC-031). The time zone columns of `PushMessage` are
 in [Time zone aware attributes](#time-zone-aware-attributes).
 
 Callers outside this gem: model_driven_api's `Endpoints::PushSubscriber`
@@ -279,9 +279,9 @@ this gem's tests calls `PushNotificationChannel.broadcast_to`.
 | --- | --- | --- | --- |
 | BC-028 | data integrity | confirmed | `test/models/push_subscriber_test.rb` |
 | BC-029 | data integrity | confirmed | `test/models/push_subscriber_test.rb` |
-| BC-030 | data integrity | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/push_message_test.rb` |
-| BC-031 | data integrity | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/push_message_test.rb` |
-| BC-032 | host contract | disputed: [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28) | existing, not id-named: `test/models/base_application_record_concern_registration_test.rb` |
+| BC-030 | data integrity | confirmed | `test/models/push_message_test.rb` |
+| BC-031 | data integrity | confirmed | `test/db/push_tables_test.rb` |
+| BC-032 | host contract | confirmed | `test/models/push_message_test.rb` |
 | BC-033 | external integrations | confirmed | `test/services/push_notification_service_test.rb`, `test/services/push_vapid_test.rb` |
 | BC-034 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
 | BC-035 | external integrations | confirmed | `test/services/push_notification_service_test.rb`, `test/jobs/push_dispatch_job_test.rb` |
@@ -305,22 +305,29 @@ exist"; endpoints are unique (index and validation).
 **BC-029 Active and expired subscribers.** Given subscribers, then `PushSubscriber.active` returns
 those with `expired_at: nil`; `subscriber.expire!` sets `expired_at` to now.
 
-**BC-030 A push message.** *Today*: Given a subscriber, then a `PushMessage` needs `title`, `body` and
+**BC-030 A push message.** Given a subscriber, then a `PushMessage` needs `title`, `body` and
 `push_subscriber`; `sender` (`sender_user_id`) is optional and is not checked against `users`
 (`999999999` is valid); `message_type` defaults to `"communication"` and accepts any string.
 Destroying the subscriber destroys its messages; destroying a user destroys their subscribers (and
-so their messages) and every message they sent (`sent_push_messages`), also in other users' lists. *Intended* (maintainer, 2026-12-13, [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28)): destroying a user nullifies `sender_user_id` on the messages they sent (`dependent: :nullify`), so the recipients keep them; the rest as above (`message_type` stays free text).
+so their messages) and sets `sender_user_id` to `NULL` on the messages they sent
+(`dependent: :nullify`), which stay in the recipients' lists. Fixed in 3.19.0 (#28): before it,
+destroying a user also destroyed every message they had sent, from other users' lists too.
 
-**BC-031 The push tables.** *Today*: Given the engine's migrations, then `push_subscribers` has `user_id`
+**BC-031 The push tables.** Given the engine's migrations, then `push_subscribers` has `user_id`
 (not null), `endpoint` (text, not null, unique index), `p256dh`, `auth`, `user_agent`, `expired_at`;
-`push_messages` has `push_subscriber_id` (not null), `title` (not null), `body` (not null), `url`,
-`icon`, `sent_at`, `received_at`, `read_at`, `sender_user_id` (indexed), `message_type` (not null,
-default `"communication"`) and `sent_at_time_zone`, `received_at_time_zone`, `read_at_time_zone`;
-no foreign key constraints. *Intended* (maintainer, 2026-12-13, [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28)): as above, plus a foreign key `push_messages.push_subscriber_id → push_subscribers` `ON DELETE CASCADE`, added by a new migration that first deletes orphan `push_messages`; `user_id` and `sender_user_id` stay without a foreign key.
+`push_messages` has `push_subscriber_id` (not null, foreign key to `push_subscribers`
+`ON DELETE CASCADE`), `title` (not null), `body` (not null), `url`, `icon`, `sent_at`,
+`received_at`, `read_at`, `sender_user_id` (indexed), `message_type` (not null, default
+`"communication"`) and `sent_at_time_zone`, `received_at_time_zone`, `read_at_time_zone`; `user_id`
+and `sender_user_id` have no foreign key. Deleting a subscriber row, even without callbacks, deletes
+its messages. The migration `20261213000001` deletes orphan `push_messages` (no subscriber) before
+adding the constraint. Fixed in 3.19.0 (#28): before it, there was no foreign key, and a subscriber
+deleted without callbacks left orphan messages.
 
-**BC-032 Users get their push associations.** *Today*: Given the host's model named exactly `User`, then it
+**BC-032 Users get their push associations.** Given the host's model named exactly `User`, then it
 has `push_subscribers` (`dependent: :destroy`) and `sent_push_messages` (`class_name: "PushMessage"`,
-`foreign_key: :sender_user_id`, `dependent: :destroy`); no other model gets them. *Intended* (maintainer, 2026-12-13, [#28](https://github.com/gabrieletassoni/thecore_backend_commons/issues/28)): `sent_push_messages` is `dependent: :nullify` (BC-030).
+`foreign_key: :sender_user_id`, `dependent: :nullify`); no other model gets them. Fixed in 3.19.0
+(#28): before it, `sent_push_messages` was `dependent: :destroy`.
 
 **BC-033 Sending a push.** Given a subscriber that is not expired and a message, when
 `PushNotificationService.dispatch(subscriber, message)`, then `WebPush.payload_send` is called with
