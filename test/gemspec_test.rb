@@ -39,4 +39,15 @@ class GemspecTest < Minitest::Test
     refute_includes names, "roo-xls"
     refute_includes names, "spreadsheet"
   end
+
+  # BC-079: the libraries every host gets from this gem, and the ones it stopped bringing in 3.19.0
+  # (#33): each user declares its own (model_driven_api http_accept_language, zpl_management ulid,
+  # ostruct and active_storage_validations, thecore_download_documents csv).
+  def test_bc_079_brings_only_what_its_code_uses
+    names = SPEC.runtime_dependencies.map(&:name)
+    %w[web-push solid_cable deep_merge rails-i18n devise-i18n jwt].each { |name| assert_includes names, name }
+    %w[ostruct csv ulid seed_dump http_accept_language active_storage_validations roo].each do |name|
+      refute_includes names, name
+    end
+  end
 end
