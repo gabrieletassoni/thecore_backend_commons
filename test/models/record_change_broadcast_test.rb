@@ -32,14 +32,14 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     PushSubscriber.subscribe_for(@user, endpoint: endpoint, p256dh: "p256dh-secret", auth: "auth-secret")
   end
 
-  test "with the setting absent, saving and destroying a record broadcast nothing" do
+  test "BC-016 with the setting absent, saving and destroying a record broadcast nothing" do
     assert_no_broadcasts(ROOM) do
       subscriber = subscribe!
       subscriber.destroy!
     end
   end
 
-  test "when turned on, a create says which record changed and how, without any attribute" do
+  test "BC-019 when turned on, a create says which record changed and how, without any attribute" do
     turn_on!
 
     subscriber = nil
@@ -56,7 +56,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     end
   end
 
-  test "when turned on, update and destroy are announced with their action" do
+  test "BC-020 when turned on, update and destroy are announced with their action" do
     subscriber = subscribe!
     turn_on!
 
@@ -66,7 +66,33 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     assert_equal %w[update destroy], messages.map { |m| m["action"] }
   end
 
-  test "when turned on, a failed validation is announced with its errors and no values" do
+  test "BC-020 touch is announced as an update" do
+    subscriber = subscribe!
+    turn_on!
+
+    subscriber.touch # rubocop:disable Rails/SkipsModelValidations -- the entry's case
+
+    assert_equal [["update", subscriber.id, true, true]], messages.map { |m|
+      [m["action"], m["id"], m["success"], m["valid"]]
+    }
+  end
+
+  # The writes that skip callbacks are this entry's cases (Rails/SkipsModelValidations).
+  test "BC-020 writes without callbacks announce nothing" do
+    subscriber = subscribe!
+    other = subscribe!("https://push.example.com/2")
+    row = { user_id: @user.id, endpoint: "https://push.example.com/3", created_at: Time.current, updated_at: Time.current }
+    turn_on!
+
+    assert_no_broadcasts(ROOM) do
+      subscriber.update_columns(user_agent: "Firefox") # rubocop:disable Rails/SkipsModelValidations
+      PushSubscriber.insert_all([row]) # rubocop:disable Rails/SkipsModelValidations
+      subscriber.delete
+      PushSubscriber.where(id: other.id).delete_all
+    end
+  end
+
+  test "BC-021 when turned on, a failed validation is announced with its errors and no values" do
     turn_on!
     invalid = PushSubscriber.new(user: @user, endpoint: "", p256dh: "p256dh-secret")
 
@@ -82,7 +108,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     assert_not_includes message.to_json, "p256dh-secret"
   end
 
-  test "when turned on, a failed update is announced as an update" do
+  test "BC-021 when turned on, a failed update is announced as an update" do
     subscriber = subscribe!
     turn_on!
 
@@ -91,7 +117,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     assert_equal [["update", subscriber.id, false]], messages.map { |m| [m["action"], m["id"], m["valid"]] }
   end
 
-  test "with the setting absent, an update and a failed validation broadcast nothing either" do
+  test "BC-016 with the setting absent, an update and a failed validation broadcast nothing either" do
     subscriber = subscribe!
 
     assert_no_broadcasts(ROOM) do
@@ -101,7 +127,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     end
   end
 
-  test "User and Role are never announced, even when turned on" do
+  test "BC-024 User and Role are never announced, even when turned on" do
     turn_on!
 
     assert_no_broadcasts(ROOM) do
@@ -111,7 +137,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     end
   end
 
-  test "turning the setting on or off takes effect at once in the process that saved it" do
+  test "BC-018 turning the setting on or off takes effect at once in the process that saved it" do
     assert_no_broadcasts(ROOM) { subscribe!("https://push.example.com/before") }
 
     setting = ThecoreSettings::Setting.create!(ns: "action_cable", key: "broadcast_record_changes", raw: "true")
@@ -121,7 +147,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     assert_no_broadcasts(ROOM) { subscribe!("https://push.example.com/off") }
   end
 
-  test "the setting is read once, not on every save" do
+  test "BC-018 the setting is read once, not on every save" do
     settings_queries = []
     counter = ->(*, payload) { settings_queries << payload[:sql] if payload[:sql].include?("thecore_settings") }
 
@@ -132,7 +158,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     assert_equal 1, settings_queries.size
   end
 
-  test "values other than true, 1, yes or on keep it off" do
+  test "BC-017 values other than true, 1, yes or on keep it off" do
     turn_on!("false")
 
     assert_no_broadcasts(ROOM) { subscribe! }

@@ -31,7 +31,7 @@ class RecordChangeBroadcastFailureTest < ActiveSupport::TestCase
     PushSubscriber.new(user: @user, endpoint: endpoint)
   end
 
-  test "create, update and destroy succeed and are committed when the message cannot be sent" do
+  test "BC-023 create, update and destroy succeed and are committed when the message cannot be sent" do
     subscriber = new_subscriber
 
     with_broken_cable do
@@ -45,7 +45,7 @@ class RecordChangeBroadcastFailureTest < ActiveSupport::TestCase
     assert_not PushSubscriber.exists?(subscriber.id)
   end
 
-  test "a failed validation still returns false with its errors when the message cannot be sent" do
+  test "BC-023 a failed validation still returns false with its errors when the message cannot be sent" do
     invalid = new_subscriber("")
 
     with_broken_cable { assert_not invalid.save }
@@ -53,7 +53,7 @@ class RecordChangeBroadcastFailureTest < ActiveSupport::TestCase
     assert_equal ["Endpoint can't be blank"], invalid.errors.full_messages
   end
 
-  test "a rolled-back transaction does not raise when the message cannot be sent" do
+  test "BC-023 a rolled-back transaction does not raise when the message cannot be sent" do
     subscriber = new_subscriber
 
     with_broken_cable do
@@ -66,7 +66,7 @@ class RecordChangeBroadcastFailureTest < ActiveSupport::TestCase
     assert_not PushSubscriber.exists?(endpoint: "https://push.example.com/broken")
   end
 
-  test "each message that cannot be sent is logged once at error level and reported as handled" do
+  test "BC-023 each message that cannot be sent is logged once at error level and reported as handled" do
     log = StringIO.new
     saved_logger = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(log)

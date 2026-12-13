@@ -19,14 +19,14 @@ class ActivityLogChannelTest < ActionCable::Channel::TestCase
     ThecoreBackendCommons::ActivityLog.reset!
   end
 
-  test "with broadcasting off the subscription is rejected" do
+  test "BC-016 with broadcasting off the subscription is rejected" do
     subscribe
 
     assert subscription.rejected?
     assert_no_streams
   end
 
-  test "with broadcasting on the subscription streams the messages room" do
+  test "BC-025 with broadcasting on the subscription streams the messages room" do
     turn_on!
 
     subscribe
@@ -35,7 +35,7 @@ class ActivityLogChannelTest < ActionCable::Channel::TestCase
     assert_has_stream "messages"
   end
 
-  test "a client's subscriptions message is answered to that client only" do
+  test "BC-026 a client's subscriptions message is answered to that client only" do
     turn_on!
     subscribe
 
@@ -47,5 +47,30 @@ class ActivityLogChannelTest < ActionCable::Channel::TestCase
       { "message" => "ActionCable is connected and received: hello", "topic" => "ping" },
       transmissions.last
     )
+  end
+
+  test "BC-025 any connection receives every message broadcast to the room, record changes or not" do
+    turn_on!
+    stub_connection(current_user: nil)
+    subscribe
+
+    assert_has_stream "messages"
+    assert_broadcasts("messages", 2) do
+      ActionCable.server.broadcast("messages", { topic: :record, action: :create, class: "X", id: 1 })
+      ActionCable.server.broadcast("messages", { topic: :other })
+    end
+  end
+
+  test "BC-026 a blank topic is answered as general, another namespace gets no answer" do
+    turn_on!
+    subscribe
+
+    perform :receive, "namespace" => "subscriptions", "message" => "ping"
+    assert_equal({ "message" => "ActionCable is connected and received: ping", "topic" => "general" },
+                 transmissions.last)
+
+    count = transmissions.size
+    perform :receive, "namespace" => "other", "message" => "ping"
+    assert_equal count, transmissions.size
   end
 end
