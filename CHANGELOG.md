@@ -1,5 +1,34 @@
 # Changelog
 
+## [3.19.0] - 2026-12-13
+
+Phase B of the ATOM test standard (thecore#43): every entry of `docs/BEHAVIOUR_INVENTORY.md` is
+`confirmed` with a test named after it; the maintainer's decisions of 2026-12-13 land below.
+
+### Security
+- **WebSocket origins** (#21, BC-074): `config.action_cable.allowed_request_origins` is no longer every `http(s)://` origin. Accepted: the backend's own origin (`allow_same_origin_as_host`), no `Origin`, `file://`, plus the exact origins listed, comma-separated, in the new env var **`ACTION_CABLE_ALLOWED_ORIGINS`** (e.g. `https://app.example.com,http://localhost:5173`). **Hosts:** a frontend served from another origin (host, subdomain or port) must be listed, or its WebSocket is refused (`Request origin not allowed`). Behind a TLS-terminating proxy `X-Forwarded-Proto` must reach the app for the same-origin check.
+- Default JWT decoder (only where no decoder is registered; model_driven_api registers its own) requires `exp` and verifies with `Rails.application.secret_key_base` (#18, BC-012, BC-013).
+- Locking a user disconnects their open WebSockets (#20, BC-015).
+- M2M tokens on the WebSocket follow REST's rules (thecore-spot-overrides): `users.access_token_digest` (SHA-256, indexed lookup), else the legacy bcrypt `encrypted_access_token`, which moves to the digest once accepted; a token containing a dot skips the m2m step; a corrupt bcrypt hash skips only its user (#19, #43, BC-008..BC-011). Before, a token moved to the digest by its first REST use was refused on the WebSocket.
+- `PushNotificationChannel` compares `user_id` as strings (#30, BC-039).
+
+### Changed
+- Record-change messages: class attribute `broadcast_record_changes` (default `true`, inherited; `false` for `User`, `Role` and their subclasses) (#22, BC-024); only a failed `save`/`save!` announces `valid: false`, a bare `valid?` nothing (#23, BC-021); the `messages` room is this gem's alone (#24, BC-027: thecore_tcp_debug 3.2.0 and thecore-tracker-tracks 3.7.0 have their own channels).
+- Web Push: `PushNotificationService.dispatch` sends the Web Push payload on the subscriber's Action Cable stream after every attempt through the new `PushNotificationChannel.broadcast_message`; Action Cable's own `broadcast_to` is no longer overridden (#25, BC-040). `PushDispatchJob` raises `PushDispatchJob::NotDelivered` when a push failed (recorded by thecore_background_jobs), `dispatch` skips expired subscribers (#29, BC-035, BC-037). VAPID subject falls back to `smtp.from`; a blank/invalid `max_messages_per_subscriber` means 500 instead of 0 (#27, BC-033, BC-036). A destroyed user's sent messages stay with their recipients (`dependent: :nullify`) (#28, BC-030, BC-032). Reseeding with a blank `vapid.public_key` writes a matching new pair (#26, BC-041).
+- SMTP: blank/non-numeric port → 587; authentication downcased; `off`/`n` disable STARTTLS; the password is never stripped; `smtp.delivery_method` no longer seeded (#15). `SmtpTester` needs a recipient (no `mytask.default_email`), prints `ERROR: …` instead of raising, uses `main.app_name`, sender `smtp.from` → `smtp.user_name` → `noreply@localhost` (#16). **`delivery_method = :smtp` is imposed only in production** (#17, BC-051, BC-073): development and test keep the host's own. **Hosts:** tests relying on `:smtp` in test must change (MyTask IMAS `test/integration/pdf_custom_action_authorization_test.rb:74`).
+- Time zones: `<field>_time_zone` accepts only IANA identifiers (#31, BC-056; Labs had only IANA values); `TimeZoneAware.server_time_zone` reads `main.time_zone` directly with a 60 s cache (#32, BC-058).
+- Gemspec floors `thecore_auth_commons ~> 3.14`, `thecore_settings ~> 3.7` (#13).
+
+### Added
+- Migration `20261213000001`: deletes orphan `push_messages`, then adds the foreign key `push_messages.push_subscriber_id → push_subscribers ON DELETE CASCADE` (#28, BC-031). **Hosts:** `bin/rails db:migrate`.
+
+### Removed
+- Dependencies `roo` (#34), `ostruct`, `csv`, `ulid`, `seed_dump`, `http_accept_language`, `active_storage_validations` (#33): each user declares its own (model_driven_api 3.24.1, zpl_management 3.4.1, thecore_download_documents, thecore-spot-items-importer). mytask uses `CSV` without declaring `csv` (default gem on Ruby 3.3, with a warning).
+- `Integer#to_tiered_times`, `String#likeize`, `String#to_bool`, `NilClass#to_bool`, the `tiered_times` locale keys, `Abilities::ThecoreBackendCommons` and the no-op `active_storage.configure :Disk` line (#14).
+
+### Tests
+- The Dummy app uses thecore_auth_commons' real `User`, its database built from the engines' migrations (no `schema.rb`), Action Text loaded for real (#35, #41). Coverage floor raised to line 99.0 / branch 98.5.
+
 ## [3.18.0] - 2026-12-10
 
 ### Removed
