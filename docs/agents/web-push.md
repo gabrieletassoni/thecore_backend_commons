@@ -35,7 +35,7 @@ ActionCable channel for delivering push notifications in real-time to connected 
 
 Two subscription modes:
 - `params[:subscriber_id]` — streams from a single subscriber's room (only if it belongs to `current_user`)
-- `params[:user_id]` — streams from all active subscribers of that user (only if `params[:user_id].to_i == current_user.id`)
+- `params[:user_id]` — streams from all active subscribers of that user (only if `params[:user_id].to_s == current_user.id.to_s`; before 3.19.0 `to_i`, so `"<id>abc"` matched)
 
 Stream room name: `"push_notifications_subscriber_#{subscriber.id}"`
 

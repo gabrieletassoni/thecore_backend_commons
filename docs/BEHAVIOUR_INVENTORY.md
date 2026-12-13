@@ -297,7 +297,7 @@ this gem's tests calls `PushNotificationChannel.broadcast_to`.
 | BC-036 | data integrity | confirmed | `test/services/push_pruning_test.rb` |
 | BC-037 | external integrations | confirmed | `test/services/push_notification_service_test.rb` |
 | BC-038 | host contract | confirmed | `test/jobs/push_dispatch_job_test.rb` |
-| BC-039 | security | disputed: [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30) | existing, not id-named: `test/channels/push_notification_channel_test.rb` |
+| BC-039 | security | confirmed | `test/channels/push_notification_channel_test.rb` |
 | BC-040 | host contract | confirmed | `test/services/push_stream_test.rb` |
 | BC-041 | external integrations | confirmed | `test/db/seeds_test.rb` |
 | BC-042 | data integrity | confirmed | `test/services/push_vapid_test.rb` |
@@ -381,12 +381,14 @@ it, the Web Push was still attempted.
 message nothing happens. The job is queued on `ThecoreBackgroundJobs.queue_name(:default)`
 (`"notset_default"` without `COMPOSE_PROJECT_NAME`).
 
-**BC-039 Who may listen to a subscriber.** *Today*: Given a connected user, when they subscribe to
+**BC-039 Who may listen to a subscriber.** Given a connected user, when they subscribe to
 `PushNotificationChannel` with: `subscriber_id` of their own active subscriber → streams
 `"push_notifications_subscriber_<id>"`; `subscriber_id` of another user's, an expired or a missing
-subscriber → confirmed, no stream; `user_id` equal to theirs (compared with `to_i`: `"<id>abc"`
-matches) → one stream per active subscriber they have at that moment; another `user_id` → confirmed,
-no stream; both parameters → `subscriber_id` decides; neither → confirmed, no stream. *Intended* (maintainer, 2026-12-13, [#30](https://github.com/gabrieletassoni/thecore_backend_commons/issues/30)): `user_id` is compared as strings (`params[:user_id].to_s == current_user.id.to_s`): `"<id>abc"` → confirmed, no stream.
+subscriber → confirmed, no stream; `user_id` equal to theirs, compared as strings
+(`params[:user_id].to_s == current_user.id.to_s`) → one stream per active subscriber they have at
+that moment; another `user_id`, `"<id>abc"` or `" <id>"` → confirmed, no stream; both parameters →
+`subscriber_id` decides; neither → confirmed, no stream. Fixed in 3.19.0 (#30): before it,
+`user_id` was compared with `to_i`, so `"<id>abc"` matched.
 
 **BC-040 Every push is also delivered on the subscriber's stream.** Given a subscriber that is not
 expired and a message, when `PushNotificationService.dispatch(subscriber, message)` has attempted

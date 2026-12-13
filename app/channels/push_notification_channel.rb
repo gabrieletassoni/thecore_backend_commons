@@ -15,7 +15,8 @@ class PushNotificationChannel < ApplicationCable::Channel
     if params[:subscriber_id].present?
       subscriber = PushSubscriber.active.find_by(id: params[:subscriber_id], user_id: current_user.id)
       stream_from self.class.stream_name(subscriber) if subscriber
-    elsif params[:user_id].present? && params[:user_id].to_i == current_user.id
+    # user_id is compared as a string: "<id>abc" is not the user (BC-039, #30).
+    elsif params[:user_id].present? && params[:user_id].to_s == current_user.id.to_s
       PushSubscriber.active.where(user_id: current_user.id).each do |sub|
         stream_from self.class.stream_name(sub)
       end
