@@ -33,6 +33,9 @@ Rails.application.configure do
   # Disable request forgery protection in test environment.
   config.action_controller.allow_forgery_protection = false
 
+  # Mails are kept in ActionMailer::Base.deliveries, as in every host's test environment.
+  config.action_mailer.delivery_method = :test
+
   # Store uploaded files on the local file system in a temporary directory.
   config.active_storage.service = :test
 

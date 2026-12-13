@@ -476,7 +476,7 @@ seeds (`port 587`, `authentication "none"`, `enable_starttls_auto true`).
 | BC-048 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
 | BC-049 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
 | BC-050 | security | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
-| BC-051 | host contract | disputed: [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17) | |
+| BC-051 | host contract | confirmed | `test/mailers/smtp_deliverable_test.rb` |
 | BC-052 | other | confirmed | `test/lib/thecore_backend_commons/smtp_tester_test.rb` |
 | BC-053 | other | confirmed | `test/lib/thecore_backend_commons/smtp_tester_test.rb` |
 | BC-054 | host contract | confirmed | `test/db/seeds_test.rb` |
@@ -508,11 +508,14 @@ kept it on.
 then `password: " p w "` (never stripped; a blank one is dropped), while `user_name " u "` → `"u"`.
 Fixed in 3.19.0 (#15): before it, the password was stripped (`"p w"`).
 
-**BC-051 Mailers that include SmtpDeliverable.** *Today*: Given a mailer with `include SmtpDeliverable`, when
+**BC-051 Mailers that include SmtpDeliverable.** Given a mailer with `include SmtpDeliverable`, when
 it builds a mail and `smtp.address` is set (`"smtp.example.com"`, `port "2525"`), then the message's
 delivery method is `Mail::SMTP` with `SmtpConfig.delivery_options` (`address: "smtp.example.com",
-port: 2525`); with a blank address the message keeps the app's delivery method (`:smtp` in every
-environment, BC-073). `smtp_setting(:from)` returns `smtp.from`'s raw value (nil when absent). *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17)): with a blank address the message keeps the host's delivery method, which is `:smtp` only in production (BC-073) and the host's own (`:test` in test) elsewhere; `SmtpDeliverable`'s comment says so.
+port: 2525`); with a blank address the message keeps the app's delivery method: `:smtp` in
+production (BC-073), the host's own elsewhere (`:test` in test: `Mail::TestMailer`).
+`smtp_setting(:from)` returns `smtp.from`'s raw value (nil when absent). Fixed in 3.19.0 (#17):
+before it, `:smtp` was imposed in every environment, so a blank address meant SMTP in test and
+development too.
 
 **BC-052 The SMTP tester.** When `SmtpTester.call(recipient)`: with a blank recipient it prints
 `ERROR: No recipient given.` and returns `false` (no fallback, nothing sent); with a blank
@@ -708,7 +711,7 @@ declare `csv` themselves).
 | BC-070 | host contract | confirmed | existing, not id-named: `test/initializers/application_config_test.rb` |
 | BC-071 | host contract | confirmed | |
 | BC-072 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
-| BC-073 | host contract | disputed: [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17) | |
+| BC-073 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-074 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
 | BC-075 | host contract | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-076 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
@@ -734,9 +737,11 @@ asset pipeline boots and nothing is set.
 **BC-072 A no-op storage line.** *Today*: Given `config.active_storage.configure :Disk, root: <app>/storage`,
 then nothing is configured: the call returns `nil` and adds no key. *Intended* (maintainer, 2026-12-13, [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14)): drop: the line is deleted and this entry with it.
 
-**BC-073 Mail goes through SMTP everywhere.** *Today*: Given any environment, the test one included, then
-`config.action_mailer.delivery_method` and `ActionMailer::Base.delivery_method` are `:smtp`
-(this gem's initializer runs after the host's environment files). *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17)): `:smtp` is imposed only in production; development and test keep the host's own delivery method.
+**BC-073 Mail goes through SMTP in production.** Given the production environment, then
+`config.action_mailer.delivery_method` is `:smtp` (this gem's initializer runs after the host's
+environment files); in development and test the host's own delivery method is kept (`:test` in the
+Dummy app's test environment). Fixed in 3.19.0 (#17): before it, `:smtp` was imposed in every
+environment, the test one included.
 
 **BC-074 WebSocket origins.** Given the backend at `https://backend.example` and
 `ACTION_CABLE_ALLOWED_ORIGINS` unset, then a handshake with Origin `"https://backend.example"` (the
