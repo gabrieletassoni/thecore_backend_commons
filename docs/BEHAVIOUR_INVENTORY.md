@@ -655,7 +655,7 @@ declare `csv` themselves).
 | BC-071 | host contract | confirmed | |
 | BC-072 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-073 | host contract | disputed: [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17) | |
-| BC-074 | security | disputed: [#21](https://github.com/gabrieletassoni/thecore_backend_commons/issues/21) | |
+| BC-074 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
 | BC-075 | host contract | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-076 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-077 | other | confirmed | |
@@ -684,10 +684,18 @@ then nothing is configured: the call returns `nil` and adds no key. *Intended* (
 `config.action_mailer.delivery_method` and `ActionMailer::Base.delivery_method` are `:smtp`
 (this gem's initializer runs after the host's environment files). *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17)): `:smtp` is imposed only in production; development and test keep the host's own delivery method.
 
-**BC-074 WebSocket origins.** *Today*: Given `config.action_cable.allowed_request_origins` =
-`[/http:\/\/*/, /https:\/\/*/, /file:\/\/*/, "file://", nil]`, then a handshake with Origin
-`"https://evil.example"`, `"http://evil.example"`, `"file://"` or no Origin is accepted; `"null"`,
-`"chrome-extension://abc"` and `"ws://x"` are refused. *Intended* (maintainer, 2026-12-13, [#21](https://github.com/gabrieletassoni/thecore_backend_commons/issues/21)): allowed origins come from `ACTION_CABLE_ALLOWED_ORIGINS` (comma-separated), defaulting to the app's own origin; no Origin (`nil`) and `file://` are always accepted; `"https://evil.example"` is refused unless listed.
+**BC-074 WebSocket origins.** Given the backend at `https://backend.example` and
+`ACTION_CABLE_ALLOWED_ORIGINS` unset, then a handshake with Origin `"https://backend.example"` (the
+app's own: `allow_same_origin_as_host`, scheme from the request as Rails sees it behind the proxy),
+`"file://"` or no Origin is accepted, and `"https://evil.example"`, `"http://evil.example"`,
+`"https://frontend.example"`, `"null"` and `"chrome-extension://abc"` are refused. Given
+`ACTION_CABLE_ALLOWED_ORIGINS=" https://frontend.example, http://localhost:5173/ ,,"`, then
+`config.action_cable.allowed_request_origins` is
+`["https://frontend.example", "http://localhost:5173", "file://", nil]` (comma-separated exact
+origins, trimmed, trailing `/` dropped, blanks ignored): those two are accepted besides the default
+ones, `"https://frontend.example.evil.example"` is refused. Fixed in 3.19.0 (#21): before it, the
+allowed origins were `[/http:\/\/*/, /https:\/\/*/, /file:\/\/*/, "file://", nil]`, so any
+`http(s)://` page could open a WebSocket with the user's cookie session.
 
 **BC-075 Core extensions.** *Today*: Given the app has booted, then: `3661.to_tiered_times` →
 `"1 Hour, 1 Minute, and 1 Second"` (Italian `"1 Ora, 1 Minuto e 1 Secondo"`),

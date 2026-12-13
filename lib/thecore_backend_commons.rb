@@ -33,4 +33,12 @@ module ThecoreBackendCommons
     src.deeper_merge!(dest, extend_existing_arrays: true, merge_hash_arrays: true)
     src
   end
+
+  # Origins Action Cable accepts besides the app's own (allow_same_origin_as_host): the exact
+  # origins listed, comma-separated, in +list+ (ACTION_CABLE_ALLOWED_ORIGINS, e.g.
+  # "https://app.example.com,http://localhost:5173"; a trailing slash is dropped), plus "file://"
+  # (mobile app shells) and nil (no Origin header: native clients). BC-074, #21.
+  def self.action_cable_allowed_origins(list)
+    list.to_s.split(",").map { |origin| origin.strip.chomp("/") }.compact_blank + ["file://", nil]
+  end
 end

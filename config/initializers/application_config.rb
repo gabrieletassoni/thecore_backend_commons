@@ -11,7 +11,11 @@ Rails.application.config.active_storage.routes_prefix = ENV.fetch("RAILS_RELATIV
 
 Rails.application.config.action_mailer.delivery_method = :smtp
 
-Rails.application.config.action_cable.allowed_request_origins = [/http:\/\/*/, /https:\/\/*/, /file:\/\/*/, 'file://', nil]
+# WebSocket handshakes: the app's own origin, the origins listed in ACTION_CABLE_ALLOWED_ORIGINS
+# (comma-separated: the frontends served from another origin), no Origin and file:// (BC-074, #21).
+Rails.application.config.action_cable.allow_same_origin_as_host = true
+Rails.application.config.action_cable.allowed_request_origins =
+  ThecoreBackendCommons.action_cable_allowed_origins(ENV.fetch("ACTION_CABLE_ALLOWED_ORIGINS", nil))
 
 # The production queue adapter (Solid Queue), the job failure policy and the failure logger are
 # imposed by thecore_background_jobs since 3.1, not here (thecore ADR 0017, docs/adr/0001 and 0002).
