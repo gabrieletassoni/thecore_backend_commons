@@ -2,7 +2,7 @@
 
 - **ATOM**: thecore_backend_commons, release line 3 (3.18.0)
 - **Last full audit**: 2026-12-13 (3.18.0)
-- **Seams**: [WebSocket connection authentication](#websocket-connection-authentication) · [Record-change messages](#record-change-messages) · [Web Push](#web-push) · [Solid Cable adapter and install generator](#solid-cable-adapter-and-install-generator) · [SMTP settings and tester](#smtp-settings-and-tester) · [Time zone aware attributes](#time-zone-aware-attributes) · [Default modules and base record concern](#default-modules-and-base-record-concern) · [Framework-imposed host config](#framework-imposed-host-config) · [Spreadsheet import](#spreadsheet-import)
+- **Seams**: [WebSocket connection authentication](#websocket-connection-authentication) · [Record-change messages](#record-change-messages) · [Web Push](#web-push) · [Solid Cable adapter and install generator](#solid-cable-adapter-and-install-generator) · [SMTP settings and tester](#smtp-settings-and-tester) · [Time zone aware attributes](#time-zone-aware-attributes) · [Default modules and base record concern](#default-modules-and-base-record-concern) · [Framework-imposed host config](#framework-imposed-host-config)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
 drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore-skills plugin);
@@ -17,7 +17,7 @@ and `db/seeds.rb` is split by namespace (`main` → Framework-imposed host confi
 
 Values below come from probes in the Dummy app on PostgreSQL on 2026-12-13 (a scratch test, deleted
 afterwards), with the bundle CI resolves (rails 8.1.4.1, thecore_auth_commons 3.17.0,
-thecore_settings 3.7.2, jwt 3.4.0, web-push 3.1.0, solid_cable 4.1.0, roo 3.0.0), unless an entry
+thecore_settings 3.7.2, jwt 3.4.0, web-push 3.1.0, solid_cable 4.1.0), unless an entry
 says "read only".
 
 ## WebSocket connection authentication
@@ -736,6 +736,7 @@ thecore_ui_commons keeps its own) (BC-075), and the empty `Abilities::ThecoreBac
 | BC-078 | security | confirmed | `test/initializers/engine_migrations_test.rb` |
 | BC-079 | host contract | disputed: [#33](https://github.com/gabrieletassoni/thecore_backend_commons/issues/33) | |
 | BC-080 | other | confirmed | |
+| BC-084 | security | confirmed | `test/gemspec_test.rb` |
 
 
 **BC-069 The app's sub-path.** Given `RAILS_RELATIVE_URL_ROOT` unset, then
@@ -793,37 +794,11 @@ for each) without the host declaring them. *Intended* (maintainer, 2026-12-13, [
 **BC-080 The application name seed.** Given `db/seeds.rb` on a new installation, then
 `main.app_name` is `"The Core by Gabriele Tassoni"`; an existing value is kept.
 
-## Spreadsheet import
-
-Reading uploaded spreadsheets with roo, which this gem brings (`require "roo"` in
-`lib/thecore_backend_commons.rb`, `roo ~> 3.0` in the gemspec). `.xls` was dropped in 3.18.0 with
-`roo-xls` (its `spreadsheet` gem is GPL-3.0, #9).
-
-Callers outside this gem: thecore-spot-items-importer (`lib/thecore_spot_items_importer.rb:79`,
-`Roo::Spreadsheet.open(file)`), which since Odoo 6502 declares `roo ~> 3.0` in its own gemspec and
-requires it itself.
-
-| id | risk | status | test |
-| --- | --- | --- | --- |
-| BC-081 | host contract | disputed: [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34) | existing, not id-named: `test/lib/spreadsheet_import_test.rb` |
-| BC-082 | host contract | disputed: [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34) | existing, not id-named: `test/lib/spreadsheet_import_test.rb` |
-| BC-083 | host contract | disputed: [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34) | existing, not id-named: `test/lib/spreadsheet_import_test.rb` |
-| BC-084 | security | disputed: [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34) | existing, not id-named: `test/gemspec_test.rb` |
-
-
-**BC-081 Reading an .xlsx.** *Today*: Given an `.xlsx` with rows `code,name` / `A1,Bolt` / `B2,Nut`, when
-`Roo::Spreadsheet.open(path).sheet(0).parse(headers: true, clean: true)`, then
-`[{"code"=>"code","name"=>"name"}, {"code"=>"A1","name"=>"Bolt"}, {"code"=>"B2","name"=>"Nut"}]`
-(the header row comes back first). *Intended* (maintainer, 2026-12-13, [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34)): drop: roo leaves this gem, the seam is deleted, ids not reused.
-
-**BC-082 Reading a .csv.** *Today*: Given `"code,name\nA1,Bolt\nB2,Nut\n"` in a `.csv`, when parsed the same
-way, then the same three hashes. *Intended* (maintainer, 2026-12-13, [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34)): drop: roo leaves this gem, the seam is deleted, ids not reused.
-
-**BC-083 An .xls is refused.** *Today*: Given an `.xls` file, when opened, then `ArgumentError` matching
-`/Can't detect the type of/`. *Intended* (maintainer, 2026-12-13, [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34)): drop: roo leaves this gem, the seam is deleted, ids not reused.
-
-**BC-084 No GPL spreadsheet reader.** *Today*: Given the gemspec, then `roo` is a runtime dependency and
-neither `roo-xls` nor `spreadsheet` is. *Intended* (maintainer, 2026-12-13, [#34](https://github.com/gabrieletassoni/thecore_backend_commons/issues/34)): neither `roo`, `roo-xls` nor `spreadsheet` is a dependency (the check stays in `test/gemspec_test.rb`); the entry moves to Framework-imposed host config when this seam is deleted.
+**BC-084 No spreadsheet reader.** Given the gemspec, then neither `roo`, `roo-xls` nor `spreadsheet`
+is a runtime dependency (`roo-xls`'s `spreadsheet` is GPL-3.0, #9). Fixed in 3.19.0 (#34): before
+it, this gem brought `roo` (`.xlsx` and `.csv`) to every host, in a "Spreadsheet import" seam whose
+entries BC-081..BC-083 were deleted with it (ids not reused); the only reader,
+thecore-spot-items-importer, declares and requires `roo ~> 3.0` itself since 3.5.0 (Odoo 6502).
 
 ## Optional integrations
 
@@ -847,7 +822,7 @@ Not integrations: `TimeZoneAware`'s `respond_to?(:json_attrs)` (a class attribut
 `BaseApplicationRecordConcern` also defines); `CableConnectionConcern`'s `env["warden"]&.user` and
 `catch(:warden)` (Warden and Devise come through thecore_auth_commons); the constants of the
 dependency closure named unguarded (`ThecoreSettings::Setting`, `::Settings`, `Thecore::Seed` in
-`db/seeds.rb`, `CanCan::Ability`, `User`, `BCrypt`, `JWT`, `WebPush`, `Mail`, `Roo`,
+`db/seeds.rb`, `CanCan::Ability`, `User`, `BCrypt`, `JWT`, `WebPush`, `Mail`,
 `ThecoreBackgroundJobs`). The Dummy app's Gemfile adds only `pg`, `minitest` and
 `minitest-reporters`: no shipped code needs a gem missing from the gemspec. Declared but unused by
 this gem's code: `ostruct`, `csv`, `ulid`, `seed_dump`, `http_accept_language`,
