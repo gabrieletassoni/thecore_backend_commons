@@ -430,9 +430,9 @@ gem's channels, model_driven_api, thecore_tcp_debug, thecore-tracker-tracks, the
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-043 | host contract | confirmed | existing, not id-named: `test/generators/install_generator_test.rb` |
-| BC-044 | host contract | confirmed | existing, not id-named: `test/channels/solid_cable_delivery_test.rb` |
-| BC-045 | data integrity | confirmed | existing, not id-named: `test/channels/solid_cable_delivery_test.rb` |
+| BC-043 | host contract | confirmed | `test/generators/install_generator_test.rb` |
+| BC-044 | host contract | confirmed | `test/channels/solid_cable_delivery_test.rb` |
+| BC-045 | data integrity | confirmed | `test/channels/solid_cable_delivery_test.rb` |
 
 
 **BC-043 The install generator writes cable.yml.** Given a host, with or without a `config/cable.yml`
@@ -447,9 +447,10 @@ migration's `solid_cable_messages` table (`channel` binary ≤1024, `payload` bi
 the web process or another process (the job worker) broadcasts, then the subscriber of that stream
 receives it; an invalid save reaches the client as `valid: false` (BC-021).
 
-**BC-045 Messages are kept one day.** Given the production config, then rows older than one day are
-trimmed by Solid Cable's autotrim in the broadcasting process (no job, no schedule) and subscribers
-see a message within about 0.1 s (read only for the trim).
+**BC-045 Messages are kept one day.** Given the production config, then Solid Cable's autotrim is
+on and its trim (run by the broadcasting process after its writes, no job queue, no schedule)
+deletes the messages older than one day (`created_at` 25 hours ago) and keeps newer ones (23
+hours); subscribers see a message within about 0.1 s.
 
 ## SMTP settings and tester
 

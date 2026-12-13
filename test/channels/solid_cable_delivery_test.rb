@@ -52,7 +52,7 @@ class SolidCableDeliveryTest < ActiveSupport::TestCase
     @received.pop(timeout: WAIT)
   end
 
-  test "the host cable.yml uses Solid Cable in production, in the app's own database" do
+  test "BC-044 the host cable.yml uses Solid Cable in production, in the app's own database" do
     assert_equal "solid_cable", @config[:adapter]
     assert_nil @config[:connects_to], "Solid Cable must use the app's own connection"
     assert_equal 0.1.seconds, SolidCable.polling_interval
@@ -61,13 +61,13 @@ class SolidCableDeliveryTest < ActiveSupport::TestCase
     assert_equal ActiveRecord::Base.connection_db_config, SolidCable::Message.connection_db_config
   end
 
-  test "a broadcast from the web process reaches the subscriber" do
+  test "BC-044 a broadcast from the web process reaches the subscriber" do
     @server.broadcast(ROOM, { from: "web" })
 
     assert_equal({ "from" => "web" }, next_message)
   end
 
-  test "a broadcast from another process (the job worker) reaches the subscriber" do
+  test "BC-044 a broadcast from another process (the job worker) reaches the subscriber" do
     pid = fork do
       worker = solid_cable_server
       worker.broadcast(ROOM, { from: "worker", pid: Process.pid })
@@ -83,7 +83,7 @@ class SolidCableDeliveryTest < ActiveSupport::TestCase
     assert_equal({ "from" => "worker", "pid" => pid }, next_message)
   end
 
-  test "an invalid save reaches the client as valid: false" do
+  test "BC-021 an invalid save reaches the client as valid: false" do
     ThecoreSettings::Setting.create!(ns: "action_cable", key: "broadcast_record_changes", raw: "true")
     ThecoreBackendCommons::ActivityLog.reset!
     user = create_user(email: "cable@example.com")
@@ -97,5 +97,18 @@ class SolidCableDeliveryTest < ActiveSupport::TestCase
     assert message, "no message reached the subscriber"
     assert_equal ["create", "PushSubscriber", false, false, ["Endpoint can't be blank"]],
                  message.values_at("action", "class", "success", "valid", "errors")
+  end
+
+  test "BC-045 messages older than one day are trimmed by Solid Cable itself, newer ones kept" do
+    assert SolidCable.autotrim?
+    old = SolidCable::Message.create!(channel: "old", payload: "{}", channel_hash: SolidCable::Message.channel_hash_for("old"),
+                                      created_at: 25.hours.ago)
+    fresh = SolidCable::Message.create!(channel: "fresh", payload: "{}", channel_hash: SolidCable::Message.channel_hash_for("fresh"),
+                                        created_at: 23.hours.ago)
+
+    SolidCable::TrimJob.perform_now
+
+    assert_not SolidCable::Message.exists?(old.id)
+    assert SolidCable::Message.exists?(fresh.id)
   end
 end
