@@ -50,9 +50,9 @@ thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/trac
 | BC-006 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-007 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-008 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
-| BC-009 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19) | |
+| BC-009 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-010 | host contract | confirmed | `test/channels/application_cable/connection_test.rb` |
-| BC-011 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19) | |
+| BC-011 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-012 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-013 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-014 | host contract | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
@@ -97,19 +97,23 @@ and a user whose digest is `BCrypt::Password.create("m2m-secret")`, when it conn
 `?token=m2m-secret`, then `current_user` is that user; once the user is locked, the same token is
 rejected.
 
-**BC-009 A corrupt m2m digest hides the users after it.** *Today*: Given two users with
+**BC-009 A corrupt m2m digest skips only that user.** Given two users with
 `encrypted_access_token`, the first scanned holding `"not-a-bcrypt"` and the second
-`BCrypt::Password.create("m2m-secret")`, when it connects with `?token=m2m-secret`, then the
-connection is rejected; after the first user's digest is made a valid bcrypt, the same token
-connects as the second user. *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19)): a corrupt digest skips only that user: the same token connects as the second user at once.
+`BCrypt::Password.create("m2m-secret")`, when it connects with `?token=m2m-secret`, then it
+connects as the second user. Fixed in 3.19.0 (#19): before it, the corrupt digest ended the scan
+and the connection was rejected until that digest was made a valid bcrypt.
 
 **BC-010 No m2m column, no m2m step.** Given a `users` table without `encrypted_access_token` (the
 Dummy app's, any host without thecore-example-overrides), when it connects with any token, then only
 the JWT step runs, and the transaction is not aborted by a missing column.
 
-**BC-011 Every token is tried as an m2m token first.** *Today*: Given the `users` table has
-`encrypted_access_token`, when it connects with a JWT, then the token is first bcrypt-compared with
-every user's non-nil digest (no match), then decoded as a JWT: a valid JWT still connects. *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19)): a token shaped like a JWT (three dot-separated base64url parts) skips the m2m scan and goes straight to the JWT decoder; any other token is bcrypt-compared as today.
+**BC-011 Only a token not shaped like a JWT is tried as an m2m token.** Given the `users` table has
+`encrypted_access_token`, when it connects with a token of three dot-separated base64url parts
+(e.g. `"aaa.bbb.ccc"`, even if a user's digest is the bcrypt of that string), then the m2m scan is
+skipped and the token goes straight to the JWT decoder: a valid JWT connects, `"aaa.bbb.ccc"` is
+rejected; any other token is bcrypt-compared with every user's non-nil digest first (BC-008).
+Fixed in 3.19.0 (#19): before it, every token, JWTs included, was first bcrypt-compared with every
+user's digest.
 
 **BC-012 The default JWT check.** Given no decoder registered (the default, HS256 with the secret
 of BC-013) and a user with id `U`, when it connects with `?token=` and: a token signed HS256 with
