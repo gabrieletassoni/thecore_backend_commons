@@ -3,9 +3,6 @@ require 'active_support/concern'
 module CableConnectionConcern
   extend ActiveSupport::Concern
 
-  # Three dot-separated base64url parts (the signature may be empty): header.payload.signature.
-  JWT_SHAPE = /\A[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*\z/
-
   included do
     identified_by :current_user
   end
@@ -28,13 +25,16 @@ module CableConnectionConcern
         request.headers["Authorization"].to_s.split(" ").second&.strip
     return reject_unauthorized_connection if m.blank?
 
-    # Machine-to-machine token (bcrypt-compared against each user's stored token). Guarded by a
-    # column check so this generic gem also works in a host without m2m tokens (and so its own
-    # dummy app, whose users table has no such column, doesn't abort the transaction). A token
-    # shaped like a JWT is never an m2m token: it skips the scan (BC-011, #19).
-    if !jwt_shaped?(m) && User.column_names.include?("encrypted_access_token")
-      m2m_user = find_m2m_user(m)
-      return active_or_reject(m2m_user) if m2m_user
+    # Machine-to-machine token (thecore-spot-overrides' User#generate_token!), with REST's rules
+    # (its AuthorizeMachine2Machine): BC-008..BC-011, #19, #43. A token containing a dot (a JWT) is
+    # never one.
+    unless m.include?(".")
+      m2m_user, legacy = find_m2m_user(m)
+      if m2m_user
+        active_or_reject(m2m_user)
+        move_to_digest(m2m_user, m) if legacy
+        return m2m_user
+      end
     end
 
     # JWT: the signature MUST be verified, exactly like every REST request. Decoding with the
@@ -49,13 +49,23 @@ module CableConnectionConcern
     reject_unauthorized_connection
   end
 
-  def jwt_shaped?(token)
-    CableConnectionConcern::JWT_SHAPE.match?(token)
+  # The user of an m2m token. Both columns are optional (host contract, kind C: a host without
+  # thecore-spot-overrides has neither): the SHA-256 digest in access_token_digest, one indexed
+  # lookup; else the legacy bcrypt hash in encrypted_access_token, one comparison per user still
+  # holding one, where a hash that is not a valid bcrypt skips only its user (BC-009). Returns the
+  # user and whether the token is a legacy one.
+  def find_m2m_user(token)
+    columns = User.column_names
+    if columns.include?("access_token_digest")
+      user = User.find_by(access_token_digest: Digest::SHA256.hexdigest(token))
+      return [user, false] if user
+    end
+    return [nil, false] unless columns.include?("encrypted_access_token")
+
+    [legacy_m2m_user(token), true]
   end
 
-  # The user whose bcrypt digest matches +token+. A digest that is not a valid bcrypt hash skips
-  # only that user (BC-009, #19): before 3.19.0 it ended the scan, hiding every user after it.
-  def find_m2m_user(token)
+  def legacy_m2m_user(token)
     User.where.not(encrypted_access_token: nil).find_each.find do |user|
       BCrypt::Password.new(user.encrypted_access_token) == token
     rescue BCrypt::Errors::InvalidHash
@@ -68,5 +78,12 @@ module CableConnectionConcern
   # >= 3.7.0; Odoo #6051).
   def active_or_reject(user)
     user.active_for_authentication? ? user : reject_unauthorized_connection
+  end
+
+  # An accepted legacy m2m token moves to the digest, as on REST (where the host has the column).
+  def move_to_digest(user, token)
+    return unless User.column_names.include?("access_token_digest")
+
+    user.update_columns(access_token_digest: Digest::SHA256.hexdigest(token), encrypted_access_token: nil) # rubocop:disable Rails/SkipsModelValidations -- as thecore-spot-overrides does
   end
 end

@@ -36,8 +36,9 @@ all ten of which bundle model_driven_api, so the default decoder runs only in th
 every host's empty `app/channels/application_cable/connection.rb` (the ten clones in `vendor/hosts`
 and MyTask IMAS), written by thecore_generators' `lib/templates/app_template.rb:220`; the channels
 that rely on `current_user` (this gem's two, thecore_ui_rails_admin's `GeneralComputationChannel`);
-the m2m column `users.encrypted_access_token` from thecore-spot-overrides (present in the hosts'
-`db/schema.rb`); the frontends, which connect to `/cable?token=<jwt>` per `docs/frontend/action-cable.md`;
+the m2m columns `users.access_token_digest` (SHA-256, unique index) and the legacy
+`users.encrypted_access_token` (bcrypt) from thecore-spot-overrides, whose `AuthorizeMachine2Machine`
+applies the same rules on REST (present in the hosts' `db/schema.rb`); the frontends, which connect to `/cable?token=<jwt>` per `docs/frontend/action-cable.md`;
 thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/track.rb:115`, `?token=`).
 
 | id | risk | status | test |
@@ -49,10 +50,10 @@ thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/trac
 | BC-005 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-006 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-007 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
-| BC-008 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
-| BC-009 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
-| BC-010 | host contract | confirmed | `test/channels/application_cable/connection_test.rb` |
-| BC-011 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-008 | security | confirmed | `test/channels/application_cable/m2m_token_test.rb` |
+| BC-009 | security | confirmed | `test/channels/application_cable/m2m_token_test.rb` |
+| BC-010 | host contract | confirmed | `test/channels/application_cable/m2m_token_test.rb` |
+| BC-011 | security | confirmed | `test/channels/application_cable/m2m_token_test.rb` |
 | BC-012 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-013 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-014 | host contract | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
@@ -92,28 +93,36 @@ word); `Authorization: Bearer T extra` → connected (the second word is read); 
 **BC-007 No token, no connection.** Given no session user, when it connects with neither a `token`
 query parameter nor an `Authorization` header, then the connection is rejected.
 
-**BC-008 An m2m token connects as its user.** Given the `users` table has `encrypted_access_token`
-and a user whose digest is `BCrypt::Password.create("m2m-secret")`, when it connects with
-`?token=m2m-secret`, then `current_user` is that user; once the user is locked, the same token is
-rejected.
+**BC-008 An m2m token connects as its user, as on REST.** Given the `users` table has
+`access_token_digest` and a user whose digest is `Digest::SHA256.hexdigest("m2m-secret")` (how
+thecore-spot-overrides' `generate_token!` stores a token), when it connects with
+`?token=m2m-secret`, then `current_user` is that user, found with one indexed lookup. Given only the
+legacy `encrypted_access_token` holding `BCrypt::Password.create("m2m-secret")`, the same token
+connects as that user; with both columns, an accepted legacy token moves to the digest
+(`access_token_digest` set, `encrypted_access_token` cleared), as thecore-spot-overrides'
+`AuthorizeMachine2Machine` does on REST, and keeps connecting. Once the user is locked, the token is
+rejected (a refused legacy token is not moved). Fixed in 3.19.0 (#43): before it, only
+`encrypted_access_token` was read, so a token moved to the digest by its first REST use was refused
+on the WebSocket.
 
-**BC-009 A corrupt m2m digest skips only that user.** Given two users with
+**BC-009 A corrupt legacy digest skips only that user.** Given two users with
 `encrypted_access_token`, the first scanned holding `"not-a-bcrypt"` and the second
 `BCrypt::Password.create("m2m-secret")`, when it connects with `?token=m2m-secret`, then it
 connects as the second user. Fixed in 3.19.0 (#19): before it, the corrupt digest ended the scan
 and the connection was rejected until that digest was made a valid bcrypt.
 
-**BC-010 No m2m column, no m2m step.** Given a `users` table without `encrypted_access_token` (the
-Dummy app's, any host without thecore-spot-overrides), when it connects with any token, then only
-the JWT step runs, and the transaction is not aborted by a missing column.
+**BC-010 No m2m column, no m2m step.** Given a `users` table with neither `access_token_digest` nor
+`encrypted_access_token` (the Dummy app's, any host without thecore-spot-overrides), when it
+connects with any token, then only the JWT step runs, and the transaction is not aborted by a
+missing column. Each column is used only where it exists (host contract, kind C).
 
-**BC-011 Only a token not shaped like a JWT is tried as an m2m token.** Given the `users` table has
-`encrypted_access_token`, when it connects with a token of three dot-separated base64url parts
-(e.g. `"aaa.bbb.ccc"`, even if a user's digest is the bcrypt of that string), then the m2m scan is
-skipped and the token goes straight to the JWT decoder: a valid JWT connects, `"aaa.bbb.ccc"` is
-rejected; any other token is bcrypt-compared with every user's non-nil digest first (BC-008).
-Fixed in 3.19.0 (#19): before it, every token, JWTs included, was first bcrypt-compared with every
-user's digest.
+**BC-011 A token containing a dot is never an m2m token.** Given the `users` table has the m2m
+columns, when it connects with a token containing a dot (a JWT; `"aaa.bbb.ccc"` or `"aaa.bbb"`,
+even when a user's digest or bcrypt hash is of that string), then no m2m lookup runs and the token
+goes straight to the JWT decoder: a valid JWT connects, those two are rejected; any other token is
+looked up as an m2m token first (BC-008). This is REST's rule (thecore-spot-overrides: a machine
+token, URL-safe base64, never has a dot). Fixed in 3.19.0 (#19): before it, every token, JWTs
+included, was first bcrypt-compared with every user's digest.
 
 **BC-012 The default JWT check.** Given no decoder registered (the default, HS256 with the secret
 of BC-013) and a user with id `U`, when it connects with `?token=` and: a token signed HS256 with
@@ -798,7 +807,7 @@ draft of 2026-12-13.
 | guard | seam | kind | action |
 | --- | --- | --- | --- |
 | `config/initializers/concern_cable_connection.rb` `defined?(::JsonWebToken)` (model_driven_api), until 3.16 | WebSocket connection authentication | B | replaced by the JWT decoder extension point `ThecoreBackendCommons.jwt_decoder` (`lib/thecore_backend_commons/jwt_decoder.rb`, default HS256 verify); default and registered decoder tested here (BC-012, BC-014); model_driven_api registers its `JsonWebToken.decode` in its Phase A (model_driven_api#9), released and taken by the hosts as a pair |
-| `config/initializers/concern_cable_connection.rb:29` `User.column_names.include?("encrypted_access_token")` | WebSocket connection authentication | C | host contract: the m2m token column (thecore-spot-overrides' migration, bcrypt digest); the Dummy app's `users` has none, the connection test adds it; present and absent cases (BC-008, BC-010) |
+| `config/initializers/concern_cable_connection.rb` `User.column_names.include?("access_token_digest")` / `("encrypted_access_token")` | WebSocket connection authentication | C | host contract: thecore-spot-overrides' m2m columns (SHA-256 digest, legacy bcrypt), each optional; the Dummy app's `users` has neither, `test/channels/application_cable/m2m_token_test.rb` adds them per case: neither, only legacy, only digest, both (BC-008, BC-010; #43) |
 | `config/initializers/application_config.rb:5` `Rails.application.config.respond_to?(:assets)` | Framework-imposed host config | C | host contract: the host's asset pipeline (Sprockets for RailsAdmin, or none), no asset gem declared (thecore_generators#30); present and absent cases tested in `test/initializers/application_config_test.rb` (BC-070) |
 | `config/initializers/after_initialize.rb:5` `ApplicationCable::Connection` (unguarded: the host must define it) | WebSocket connection authentication | C | host contract: the host's `ApplicationCable::Connection`, into which `CableConnectionConcern` is included (BC-001); the Dummy app's `test/dummy/app/channels/application_cable/connection.rb`; kept a host contract (maintainer, 2026-12-13), thecore_generators writes both files |
 | `app/channels/activity_log_channel.rb:4`, `app/channels/push_notification_channel.rb:1` `ApplicationCable::Channel` (unguarded superclass) | Record-change messages, Web Push | C | host contract: the host's `ApplicationCable::Channel` (thecore_generators writes it); the Dummy app's `test/dummy/app/channels/application_cable/channel.rb` |
