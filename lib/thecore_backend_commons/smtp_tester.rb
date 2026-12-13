@@ -9,26 +9,32 @@ module ThecoreBackendCommons
   #
   # From the shell:
   #   rails thecore_backend_commons:smtp:test[you@example.com]
+  #
+  # Prints the settings it uses (never the password) and returns true when the mail was delivered;
+  # any problem (no recipient, no smtp.address, a delivery error) is printed as "ERROR: …" and
+  # false is returned (BC-052, BC-053).
   class SmtpTester
     def self.call(recipient = nil)
       new(recipient).call
     end
 
     def initialize(recipient = nil)
-      @recipient = recipient.presence ||
-                   ThecoreSettings::Setting.find_by(ns: :mytask, key: :default_email)&.raw
+      @recipient = recipient.to_s.strip.presence
     end
 
     def call
       validate!
       print_settings
       send_mail
+    rescue ArgumentError => e
+      puts "ERROR: #{e.message}"
+      false
     end
 
     private
 
     def validate!
-      raise ArgumentError, "No recipient given and mytask.default_email is not configured." if @recipient.blank?
+      raise ArgumentError, "No recipient given." if @recipient.blank?
       raise ArgumentError, "smtp.address is not configured in ThecoreSettings." if opts[:address].blank?
     end
 
@@ -41,35 +47,44 @@ module ThecoreBackendCommons
       puts "  authentication:      #{opts[:authentication].inspect}"
       puts "  tls:                 #{opts[:tls]}"
       puts "  enable_starttls_auto:#{opts[:enable_starttls_auto]}"
-      puts "  from:                #{SmtpConfig.setting(:from).inspect}"
+      puts "  from:                #{from_address.inspect}"
       puts ""
       puts "Sending test email to: #{@recipient}"
     end
 
     def send_mail
-      from_address = SmtpConfig.setting(:from).presence || "noreply@mytask.local"
-      delivery_opts = opts
-
-      mail = Mail.new do
-        from    from_address
-        to      delivery_opts[:address] # placeholder; overridden below
-        subject "[MyTask] SMTP test — #{Time.current.strftime('%Y-%m-%d %H:%M:%S %Z')}"
-        body    "This is an automated SMTP connectivity test sent from MyTask.\n\n" \
-                "If you received this message, the SMTP configuration is working correctly.\n\n" \
-                "Settings used:\n" \
-                "  address: #{delivery_opts[:address]}\n" \
-                "  port: #{delivery_opts[:port]}\n" \
-                "  tls: #{delivery_opts[:tls]}\n" \
-                "  auth: #{delivery_opts[:authentication].inspect}"
-      end
+      mail = Mail.new
+      mail.from = from_address
       mail.to = @recipient
-      mail.delivery_method(:smtp, delivery_opts)
+      mail.subject = "[#{app_name}] SMTP test — #{Time.current.strftime('%Y-%m-%d %H:%M:%S %Z')}"
+      mail.body = body
+      mail.delivery_method(:smtp, opts)
       mail.deliver!
       puts "OK: email delivered successfully."
       true
     rescue StandardError => e
       puts "ERROR: #{e.class}: #{e.message}"
       false
+    end
+
+    def body
+      "This is an automated SMTP connectivity test sent from #{app_name}.\n\n" \
+        "If you received this message, the SMTP configuration is working correctly.\n\n" \
+        "Settings used:\n" \
+        "  address: #{opts[:address]}\n" \
+        "  port: #{opts[:port]}\n" \
+        "  tls: #{opts[:tls]}\n" \
+        "  auth: #{opts[:authentication].inspect}"
+    end
+
+    # smtp.from, else smtp.user_name, else noreply@localhost.
+    def from_address
+      [SmtpConfig.setting(:from), SmtpConfig.setting(:user_name)].map { |value| value.to_s.strip }
+                                                                 .find(&:present?) || 'noreply@localhost'
+    end
+
+    def app_name
+      ThecoreSettings::Setting.where(ns: "main", key: "app_name").pick(:raw).to_s.strip.presence || "Thecore"
     end
 
     def opts
