@@ -151,11 +151,11 @@ module ThecoreBackendCommons
   )
 
   class DefaultModuleRegistryTest < ActiveSupport::TestCase
-    test "the InheritedHook is installed on ApplicationRecord by boot time (config.to_prepare)" do
+    test "BC-061 the InheritedHook is installed on ApplicationRecord by boot time (config.to_prepare)" do
       assert_includes ApplicationRecord.singleton_class.ancestors, DefaultModuleRegistry::InheritedHook
     end
 
-    test "install! is idempotent -- calling it again does not re-prepend the hook" do
+    test "BC-061 install! is idempotent -- calling it again does not re-prepend the hook" do
       DefaultModuleRegistry.install!(ApplicationRecord)
       DefaultModuleRegistry.install!(ApplicationRecord)
 
@@ -163,21 +163,21 @@ module ThecoreBackendCommons
       assert_equal 1, count
     end
 
-    test "a module registered before any subclass exists is included into a subsequently-defined subclass" do
+    test "BC-061 a module registered before any subclass exists is included into a subsequently-defined subclass" do
       klass = ThecoreBackendCommons.anon_model(ApplicationRecord, :RegisteredBeforeSubclassModel)
 
       assert klass.include?(DefaultModuleRegistryBasicModule)
       assert klass.basic_default_applied
     end
 
-    test "applies_to excludes a class the predicate does not match" do
+    test "BC-060 applies_to excludes a class the predicate does not match" do
       matching = ThecoreBackendCommons.anon_model(ApplicationRecord, :UnrelatedAnonymousModel)
 
       refute matching.include?(DefaultModuleRegistryMatchingModule),
         "an anonymous class should not match the name-based predicate"
     end
 
-    test "applies_to includes the matching named class and excludes a non-matching one" do
+    test "BC-060 applies_to includes the matching named class and excludes a non-matching one" do
       assert ThecoreBackendCommonsMatchesFilterModel.include?(DefaultModuleRegistryMatchingModule)
       assert ThecoreBackendCommonsMatchesFilterModel.matching_default_applied
 
@@ -185,7 +185,7 @@ module ThecoreBackendCommons
       refute ThecoreBackendCommonsMatchesFilterModel.include?(DefaultModuleRegistryNonMatchingModule)
     end
 
-    test "ApplicationRecord (primary_abstract_class) never receives registered default modules" do
+    test "BC-061 ApplicationRecord (primary_abstract_class) never receives registered default modules" do
       assert ApplicationRecord.abstract_class?
       refute ApplicationRecord.include?(DefaultModuleRegistryAbstractCheckModule)
 
@@ -195,7 +195,7 @@ module ThecoreBackendCommons
       refute ApplicationRecord.include?(DefaultModuleRegistryAbstractCheckModule)
     end
 
-    test "STI: the module lands once on the base class and is inherited (not re-included) by the child" do
+    test "BC-061 STI: the module lands once on the base class and is inherited (not re-included) by the child" do
       assert ThecoreBackendCommonsStiBase.include?(DefaultModuleRegistrySTIModule)
       assert ThecoreBackendCommonsStiChild.include?(DefaultModuleRegistrySTIModule)
 
@@ -206,7 +206,7 @@ module ThecoreBackendCommons
         "the module's `included` hook must fire exactly once (for the STI base), never again for the child"
     end
 
-    test "inherited override calls super: a pre-existing inherited hook (simulating another gem's) still fires" do
+    test "BC-061 inherited override calls super: a pre-existing inherited hook (simulating another gem's) still fires" do
       subclass = ThecoreBackendCommons.anon_model(ThecoreBackendCommonsSuperCompositionBase, :SuperCompositionChild)
 
       assert DefaultModuleRegistryTestCounters[:other_gem_hook_fired],
@@ -221,7 +221,7 @@ module ThecoreBackendCommons
       assert_equal subclass, subclass.base_class
     end
 
-    test "registering the same module object twice only includes it once per matching subclass" do
+    test "BC-060 registering the same module object twice only includes it once per matching subclass" do
       klass = ThecoreBackendCommons.anon_model(ThecoreBackendCommonsDoubleRegisterMarkerBase, :DoubleRegisterChild)
 
       assert klass.include?(DefaultModuleRegistryDoubleRegisterModule)
@@ -229,7 +229,7 @@ module ThecoreBackendCommons
       assert_equal 1, klass.ancestors.count { |a| a == DefaultModuleRegistryDoubleRegisterModule }
     end
 
-    test "register returns the module and registered? reflects registration state" do
+    test "BC-060 register returns the module and registered? reflects registration state" do
       mod = Module.new
       refute DefaultModuleRegistry.registered?(mod)
 
@@ -239,7 +239,7 @@ module ThecoreBackendCommons
       assert DefaultModuleRegistry.registered?(mod)
     end
 
-    test "apply_to with only: applies just that registered module, honouring its applies_to" do
+    test "BC-062 apply_to with only: applies just that registered module, honouring its applies_to" do
       # Both classes exist before the modules are registered, like a model defined before the hook.
       target = ThecoreBackendCommons.anon_model(ApplicationRecord, :OnlyTargetModel)
       non_target = ThecoreBackendCommons.anon_model(ApplicationRecord, :OnlyNonTargetModel)
@@ -256,7 +256,7 @@ module ThecoreBackendCommons
       assert_not non_target.include?(wanted)
     end
 
-    test "apply_to returns the class it was given" do
+    test "BC-062 apply_to returns the class it was given" do
       klass = ThecoreBackendCommons.anon_model(ApplicationRecord, :ApplyToReturnValueModel)
       assert_equal klass, DefaultModuleRegistry.apply_to(klass)
     end

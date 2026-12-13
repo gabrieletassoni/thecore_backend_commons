@@ -6,7 +6,8 @@ The dummy app (`test/dummy/`) runs on **PostgreSQL only** — like every Thecore
 - `config.action_mailbox` stub (not in rails/all)
 - `config.assets` stub: the host's asset pipeline, which Mission Control - Jobs (through `thecore_background_jobs`) configures unguarded at boot (host contract, `docs/BEHAVIOUR_INVENTORY.md`)
 - `Ability`, `ApplicationCable::Connection` preloaded before `run_load_hooks`
-- `has_rich_text` stubbed via `ActiveSupport.on_load(:active_record)`
+- `test/dummy/lib/early_records.rb` (`EarlyParentRecord`, `EarlyChildRecord`) required before `run_load_hooks`: models defined before `DefaultModuleRegistry`'s hook, for the catch-up path (BC-063, BC-064)
+- Action Text and Active Storage are loaded for real (no `has_rich_text` stub since 3.19.0, #41)
 
 **`config.assets` for gems consuming this one**: since 3.17.0 `config/initializers/application_config.rb` sets `config.assets.prefix` only when `config.assets` exists (a Sprockets or Propshaft railtie is loaded), so this gem no longer needs an asset pipeline in a Dummy app (thecore_generators#30). The asset pipeline stays a host contract: this gem declares no asset gem. A Dummy app that loads `thecore_background_jobs` still needs `config.assets` for Mission Control - Jobs: stub it as `test/dummy/config/application.rb` does (a `method_missing`-based stub prepended onto `Rails::Application::Configuration`), or follow `thecore_background_jobs`' answer to it (its Jobs monitor draft, open question 6).
 
