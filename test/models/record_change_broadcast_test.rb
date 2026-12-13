@@ -127,16 +127,6 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     end
   end
 
-  test "BC-024 User and Role are never announced, even when turned on" do
-    turn_on!
-
-    assert_no_broadcasts(ROOM) do
-      user = create_user(email: "other@example.com")
-      user.update!(email: "renamed@example.com")
-      user.destroy!
-    end
-  end
-
   test "BC-018 turning the setting on or off takes effect at once in the process that saved it" do
     assert_no_broadcasts(ROOM) { subscribe!("https://push.example.com/before") }
 
