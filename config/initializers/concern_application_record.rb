@@ -32,7 +32,25 @@ module BaseApplicationRecordConcern
     }
   end
 
+  # Only a failed save announces "valid: false" (BC-021, #23): create and update go through these
+  # two, while a bare valid? or invalid? (a form check, a dry run) announces nothing.
+  def save(...)
+    announcing_invalid_save { super }
+  end
+
+  def save!(...)
+    announcing_invalid_save { super }
+  end
+
   private
+
+  def announcing_invalid_save
+    previous = @announcing_invalid_save
+    @announcing_invalid_save = true
+    yield
+  ensure
+    @announcing_invalid_save = previous
+  end
 
   def rich_content_html
     rich_content&.body&.to_html
@@ -58,10 +76,10 @@ module BaseApplicationRecordConcern
   # database, and one written inside the save's transaction would be rolled back with the invalid
   # save. It is registered on the transaction that is open now: the save's own one (always rolled
   # back for an invalid record), or the caller's outer transaction, whichever way that one ends.
-  # Outside any transaction (a plain valid?) it leaves at once. The outcome is captured now, since
-  # the rollback restores the record's state.
+  # A bare valid? announces nothing (see save). The outcome is captured now, since the rollback
+  # restores the record's state.
   def validation_ko
-    return unless errors.any?
+    return unless @announcing_invalid_save && errors.any?
 
     outcome = { action: new_record? ? :create : :update, success: false, valid: false, errors: errors.full_messages.uniq }
     announce = -> { broadcast_record_change(**outcome) }
