@@ -1,7 +1,7 @@
 # Behaviour inventory: thecore_backend_commons
 
-- **ATOM**: thecore_backend_commons, release line 3 (3.18.0)
-- **Last full audit**: 2026-12-13 (3.18.0)
+- **ATOM**: thecore_backend_commons, release line 3 (3.19.0)
+- **Last full audit**: 2026-12-13 (3.18.0; Phase B fixes and coverage landed in 3.19.0)
 - **Seams**: [WebSocket connection authentication](#websocket-connection-authentication) · [Record-change messages](#record-change-messages) · [Web Push](#web-push) · [Solid Cable adapter and install generator](#solid-cable-adapter-and-install-generator) · [SMTP settings and tester](#smtp-settings-and-tester) · [Time zone aware attributes](#time-zone-aware-attributes) · [Default modules and base record concern](#default-modules-and-base-record-concern) · [Framework-imposed host config](#framework-imposed-host-config)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are

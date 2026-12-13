@@ -14,7 +14,7 @@ app/jobs/                        PushDispatchJob
 app/mailers/concerns/            SmtpDeliverable
 config/initializers/             application_config.rb (framework-imposed config), concern_cable_connection.rb, default_module_registry.rb
 lib/generators/                  thecore_backend_commons:install (writes the host's config/cable.yml)
-db/migrate/                      push_subscribers / push_messages / solid_cable_messages migrations
+db/migrate/                      push_subscribers / push_messages (+ FK to push_subscribers) / solid_cable_messages migrations
 lib/thecore_backend_commons/jwt_decoder.rb  JWT decoder extension point (ThecoreBackendCommons.jwt_decoder)
 test/dummy/                      PostgreSQL Dummy app (declares only this ATOM; thecore_auth_commons' real User, built by migrations)
 docs/BEHAVIOUR_INVENTORY.md      Behaviour inventory (thecore ADR 0013) and Optional integrations (ADR 0014)
@@ -28,7 +28,7 @@ docs/adr/  GLOSSARY.md  docs/agents/
 | --- | --- |
 | Entry point, lib modules, mailer concerns, SMTP settings | `docs/agents/architecture.md` |
 | Web Push: PushSubscriber/PushMessage, PushNotificationChannel, PushDispatchJob, PushNotificationService, VAPID, migrations | `docs/agents/web-push.md` |
-| Action Cable adapter (Solid Cable in the app's database, host `cable.yml`, install generator), ActivityLogChannel and record-change messages (`ActivityLog`), WebSocket connection authentication (JWT decoder extension point, m2m token) | `docs/agents/action-cable.md`; frontend contract: `docs/frontend/action-cable.md` |
+| Action Cable adapter (Solid Cable in the app's database, host `cable.yml`, install generator), allowed origins (`ACTION_CABLE_ALLOWED_ORIGINS`), ActivityLogChannel and record-change messages (`ActivityLog`, `broadcast_record_changes` class switch), WebSocket connection authentication (JWT decoder extension point, m2m tokens: `access_token_digest` and legacy `encrypted_access_token`, disconnect on lock) | `docs/agents/action-cable.md`; frontend contract: `docs/frontend/action-cable.md` |
 | `TimeZoneAware` (`time_zone_aware` DSL) | `docs/agents/time-zone-aware.md` |
 | `DefaultModuleRegistry` (default modules on every `ApplicationRecord` subclass) | `docs/agents/default-module-registry.md` |
 | Framework-imposed host config; background jobs handed over to `thecore_background_jobs` | `docs/agents/background-jobs.md` |
@@ -65,7 +65,8 @@ No need to unset `DATABASE_URL`: the dummy app's `config/boot.rb` rewrites its d
 - `DefaultModuleRegistry` is installed from `config.to_prepare`, **not** `config.after_initialize` (which would miss eager-loaded subclasses in production). This gem's own model concerns go through it too (engine initializer `thecore_backend_commons.default_modules`, registered after every gem's config initializers): never include a concern into models with a post-boot scan of `ApplicationRecord.subclasses`. The one exception is the catch-up of classes defined before the hook, always through `DefaultModuleRegistry.apply_to(klass, only: mod)` (`docs/agents/default-module-registry.md`).
 - The WebSocket JWT signature is always verified, by the decoder registered in `ThecoreBackendCommons.jwt_decoder` (default HS256 verify; model_driven_api registers its own): never probe `::JsonWebToken` (`docs/agents/action-cable.md`).
 - **Action Cable is Solid Cable on the app's own connection**: never add `connects_to`, a cable database or a Redis adapter, and never send a record-change message from inside a transaction that can roll back (`docs/agents/action-cable.md`).
-- **A record-change message never carries a record or any attribute value**, and record-change messages stay off unless `action_cable.broadcast_record_changes` is on: the `messages` room has no per-user authorization (`docs/agents/action-cable.md`). Any change to a channel or message updates `docs/frontend/action-cable.md`.
+- **A record-change message never carries a record or any attribute value**, and record-change messages stay off unless `action_cable.broadcast_record_changes` is on: the `messages` room has no per-user authorization and is this gem's alone (no other ATOM broadcasts there, BC-027) (`docs/agents/action-cable.md`). Any change to a channel or message updates `docs/frontend/action-cable.md`.
+- **WebSocket origins are not wide open**: the app's own origin, `file://`, no Origin, plus `ACTION_CABLE_ALLOWED_ORIGINS` (BC-074); never add regexps matching any `http(s)://` origin back.
 - **Regenerating VAPID keys invalidates all existing PushSubscribers** — browsers must re-subscribe.
 - The asset pipeline is a host contract: `config.assets.prefix` is set only where `config.assets` exists; never declare `sprockets-rails` or `propshaft` (`docs/agents/test-infrastructure.md`).
 - Secret scanning push protection: if it fires on a real secret, remove it from the commit and rotate the secret; never bypass it.
