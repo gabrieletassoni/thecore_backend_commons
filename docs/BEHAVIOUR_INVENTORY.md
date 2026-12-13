@@ -561,11 +561,11 @@ functions in `app/lib/analytics_extract_csv.rb`, `app/lib/punch_clock_sql.rb`,
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-055 | host contract | confirmed | existing, not id-named: `test/models/push_message_test.rb` |
+| BC-055 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
 | BC-056 | data integrity | disputed: [#31](https://github.com/gabrieletassoni/thecore_backend_commons/issues/31) | existing, not id-named: `test/models/push_message_test.rb` |
-| BC-057 | host contract | confirmed | existing, not id-named: `test/models/push_message_test.rb` |
+| BC-057 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
 | BC-058 | host contract | disputed: [#32](https://github.com/gabrieletassoni/thecore_backend_commons/issues/32) | |
-| BC-059 | host contract | confirmed | |
+| BC-059 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
 
 
 **BC-055 Declaring a field.** Given a model with a UTC datetime column `sent_at` and a string
