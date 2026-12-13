@@ -11,7 +11,12 @@ module ThecoreBackendCommons
       @message = message
     end
 
+    # Sends the Web Push, unless the subscriber is expired (BC-037: nothing is attempted, the message
+    # stays unsent). Any failure other than an expired subscription is logged and the message is
+    # returned unsent (BC-035): PushDispatchJob turns that into a job failure.
     def dispatch
+      return @message if @subscriber.expired_at.present?
+
       send_push
       prune_old_messages
       @message

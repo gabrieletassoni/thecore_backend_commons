@@ -73,4 +73,39 @@ class PushNotificationServiceTest < ActiveSupport::TestCase
     assert_equal 1, @subscriber.push_messages.count
     assert_not PushMessage.exists?(@message.id), "the oldest (the dispatched one) is pruned"
   end
+
+  test "BC-035 any other failure is logged, leaves the message unsent, the subscriber active, and skips pruning" do
+    ThecoreSettings::Setting.create!(ns: "vapid", key: "max_messages_per_subscriber", raw: "1")
+    PushMessage.create!(push_subscriber: @subscriber, title: "Newer", body: "Body")
+    log = StringIO.new
+    saved_logger = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(log)
+
+    result = WebPush.stub(:payload_send, lambda { |**|
+      raise WebPush::ResponseError.new(double_response(500), "endpoint")
+    }) do
+      ThecoreBackendCommons::PushNotificationService.dispatch(@subscriber, @message)
+    end
+
+    assert_equal @message, result
+    assert_nil result.reload.sent_at
+    assert_nil @subscriber.reload.expired_at
+    assert_equal 2, @subscriber.push_messages.count
+    assert_match(/\[PushNotificationService\] dispatch failed: /, log.string)
+  ensure
+    Rails.logger = saved_logger
+  end
+
+  test "BC-037 an expired subscriber is skipped: no Web Push, the message stays unsent" do
+    @subscriber.expire!
+    attempts = 0
+
+    result = WebPush.stub(:payload_send, ->(**) { attempts += 1 }) do
+      ThecoreBackendCommons::PushNotificationService.dispatch(@subscriber, @message)
+    end
+
+    assert_equal 0, attempts
+    assert_equal @message, result
+    assert_nil result.reload.sent_at
+  end
 end

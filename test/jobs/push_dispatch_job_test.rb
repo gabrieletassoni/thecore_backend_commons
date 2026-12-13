@@ -17,7 +17,10 @@ class PushDispatchJobTest < ActiveJob::TestCase
 
   test "BC-038 calls PushNotificationService.dispatch with the subscriber and message" do
     dispatched = []
-    ThecoreBackendCommons::PushNotificationService.stub(:dispatch, ->(sub, msg) { dispatched << [sub.id, msg.id] }) do
+    ThecoreBackendCommons::PushNotificationService.stub(:dispatch, lambda { |sub, msg|
+      dispatched << [sub.id, msg.id]
+      msg.update!(sent_at: Time.current)
+    }) do
       PushDispatchJob.new.perform(@message.id)
     end
     assert_equal [[@subscriber.id, @message.id]], dispatched
@@ -37,5 +40,25 @@ class PushDispatchJobTest < ActiveJob::TestCase
     assert_equal "notset_default", PushDispatchJob.new.queue_name
   ensure
     ENV["COMPOSE_PROJECT_NAME"] = previous
+  end
+
+  test "BC-035 the job raises when the message is still unsent and the subscriber not expired" do
+    WebPush.stub(:payload_send, ->(**) { raise Errno::ECONNREFUSED }) do
+      error = assert_raises(PushDispatchJob::NotDelivered) { PushDispatchJob.perform_now(@message.id) }
+      assert_includes error.message, "PushMessage##{@message.id}"
+    end
+  end
+
+  test "BC-035 the job does not raise for a sent message or an expired subscriber" do
+    WebPush.stub(:payload_send, nil) do
+      assert_nothing_raised { PushDispatchJob.perform_now(@message.id) }
+    end
+    assert_not_nil @message.reload.sent_at
+
+    other = @subscriber.push_messages.create!(title: "Expired", body: "Body")
+    @subscriber.expire!
+    WebPush.stub(:payload_send, ->(**) { raise Errno::ECONNREFUSED }) do
+      assert_nothing_raised { PushDispatchJob.perform_now(other.id) }
+    end
   end
 end
