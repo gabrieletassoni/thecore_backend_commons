@@ -5,7 +5,8 @@ module ThecoreBackendCommonsUserConcern
 
   included do
     has_many :push_subscribers, dependent: :destroy
-    has_many :sent_push_messages, class_name: "PushMessage", foreign_key: :sender_user_id, dependent: :destroy
+    # The recipients keep the messages a destroyed user sent (BC-030, #28).
+    has_many :sent_push_messages, class_name: "PushMessage", foreign_key: :sender_user_id, dependent: :nullify
 
     # Action Cable authenticates only on connect: a user locked while a WebSocket is open would keep
     # receiving until it dropped. Locking closes their connections (BC-015, #20).
