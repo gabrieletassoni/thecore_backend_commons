@@ -51,6 +51,28 @@ class SeedsTest < ActiveSupport::TestCase
     assert_match(/every browser must subscribe again/i, output)
   end
 
+  test 'BC-054 the smtp rows are seeded blank, without delivery_method, and kept when set' do
+    ThecoreSettings::Setting.where(ns: 'smtp').delete_all
+    ThecoreSettings::Setting.create!(ns: 'smtp', key: 'address', raw: 'smtp.example.com')
+    run_seeds
+
+    keys = %w[from address port domain user_name password authentication enable_starttls_auto]
+    assert_equal keys.sort, ThecoreSettings::Setting.where(ns: 'smtp').pluck(:key).sort
+    assert_equal 'smtp.example.com', raw('smtp', 'address')
+    assert_equal [''], ThecoreSettings::Setting.where(ns: 'smtp').where.not(key: 'address').distinct.pluck(:raw)
+
+    ThecoreSettings::Setting.where(ns: 'smtp', key: 'address').delete_all
+    assert_equal({ port: 587, tls: false, enable_starttls_auto: true }, ThecoreBackendCommons::SmtpConfig.delivery_options)
+  end
+
+  test 'BC-054 an existing smtp.delivery_method row is left untouched' do
+    ThecoreSettings::Setting.where(ns: 'smtp', key: 'delivery_method').delete_all
+    ThecoreSettings::Setting.create!(ns: 'smtp', key: 'delivery_method', raw: 'smtp')
+    run_seeds
+
+    assert_equal 'smtp', raw('smtp', 'delivery_method')
+  end
+
   private
 
   # The uncompressed public point (base64url, as WebPush stores it) of a VAPID private key.

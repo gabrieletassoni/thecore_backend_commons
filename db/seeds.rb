@@ -2,7 +2,7 @@ puts "Loading ThecoreBackendCommons seeds"
 Thecore::Seed.save_setting :main, :app_name, "The Core by Gabriele Tassoni"
 
 puts "Loading ThecoreBackendCommons SMTP config"
-Thecore::Seed.save_setting :smtp, :delivery_method, ""
+# No smtp.delivery_method: nothing reads it (BC-054); an existing row is left alone.
 Thecore::Seed.save_setting :smtp, :from, ""
 Thecore::Seed.save_setting :smtp, :address, ""
 Thecore::Seed.save_setting :smtp, :port, ""
