@@ -698,16 +698,14 @@ deep-merged in place and returned: `{ methods: [:a, :b] }` + `{ methods: [:b, :c
 ## Framework-imposed host config
 
 What this gem sets on every host, unconditionally: `config/initializers/application_config.rb`,
-`config/initializers/add_to_db_migrations.rb`, the core extensions (`config/initializers/concern_integer.rb`,
-`concern_string.rb`, `extension_nil.rb`, `extension_string.rb`, included by
-`config/initializers/after_initialize.rb`), `config/initializers/abilities.rb`, the locales
-(`config/locales/{en,it}.yml`, `{en,it}.devise.custom.yml`), the seed `main.app_name`
+`config/initializers/add_to_db_migrations.rb`, the locales (`config/locales/{en,it}.devise.custom.yml`),
+the seed `main.app_name`
 (`db/seeds.rb:1-2`) and the libraries `lib/thecore_backend_commons.rb` requires for everyone. The
 production job adapter is thecore_background_jobs' (`test/initializers/job_handover_test.rb`).
 
 Callers outside this gem: every host (the settings apply to all of them; their production files
-leave `allowed_request_origins` commented out); thecore_auth_commons merges every `Abilities::*`
-into the host's `Ability` (`config/initializers/concern_cancancan.rb:13`); MyTask IMAS'
+leave `allowed_request_origins` commented out); spot_delivery_receipts' `test/abilities_test.rb:33-46`
+loads the removed `Abilities::ThecoreBackendCommons` (its two tests go with this gem's 3.19.0); MyTask IMAS'
 `test/integration/pdf_custom_action_authorization_test.rb:74` relies on `delivery_method = :smtp`;
 model_driven_api uses `HttpAcceptLanguage::AutoLocale` (`app/controllers/api/v2/application_controller.rb:3`)
 without declaring `http_accept_language`; zpl_management uses `ULID.generate`
@@ -717,16 +715,20 @@ without declaring `http_accept_language`; zpl_management uses `ULID.generate`
 `ostruct` or `csv` through this gem was found (thecore_download_documents and mytask use `CSV` and
 declare `csv` themselves).
 
+Removed in 3.19.0 ([#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14),
+maintainer, 2026-12-13): the no-op `config.active_storage.configure :Disk` line (BC-072), the core
+extensions `Integer#to_tiered_times`, `String#likeize`, `String#to_bool`, `NilClass#to_bool` and
+`NilClass.to_bool` with the `tiered_times` locale keys (`config/locales/{en,it}.yml`;
+thecore_ui_commons keeps its own) (BC-075), and the empty `Abilities::ThecoreBackendCommons`
+(BC-076); the ids are not reused.
+
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | BC-069 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-070 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-071 | host contract | confirmed | `test/initializers/application_config_test.rb` |
-| BC-072 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-073 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-074 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
-| BC-075 | host contract | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
-| BC-076 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-077 | other | confirmed | |
 | BC-078 | security | confirmed | `test/initializers/engine_migrations_test.rb` |
 | BC-079 | host contract | disputed: [#33](https://github.com/gabrieletassoni/thecore_backend_commons/issues/33) | |
@@ -750,9 +752,6 @@ with `RAILS_RELATIVE_URL_ROOT=/app` (read only: it needs a boot with the variabl
 `rails_blob_url(only_path: true)` (`assets_paths`, BC-066) is `"/app/app/blobs/redirect/<signed id>/a.txt"`:
 the sub-path twice, once from `relative_url_root` and once from the routes prefix.
 
-**BC-072 A no-op storage line.** *Today*: Given `config.active_storage.configure :Disk, root: <app>/storage`,
-then nothing is configured: the call returns `nil` and adds no key. *Intended* (maintainer, 2026-12-13, [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14)): drop: the line is deleted and this entry with it.
-
 **BC-073 Mail goes through SMTP in production.** Given the production environment, then
 `config.action_mailer.delivery_method` is `:smtp` (this gem's initializer runs after the host's
 environment files); in development and test the host's own delivery method is kept (`:test` in the
@@ -771,18 +770,6 @@ origins, trimmed, trailing `/` dropped, blanks ignored): those two are accepted 
 ones, `"https://frontend.example.evil.example"` is refused. Fixed in 3.19.0 (#21): before it, the
 allowed origins were `[/http:\/\/*/, /https:\/\/*/, /file:\/\/*/, "file://", nil]`, so any
 `http(s)://` page could open a WebSocket with the user's cookie session.
-
-**BC-075 Core extensions.** *Today*: Given the app has booted, then: `3661.to_tiered_times` →
-`"1 Hour, 1 Minute, and 1 Second"` (Italian `"1 Ora, 1 Minuto e 1 Secondo"`),
-`90061.to_tiered_times(true)` → `"1 Day, 1 Hour, and 1 Minute"`, `0.to_tiered_times` → `""`,
-`59.to_tiered_times(true)` → `""`, `(-61).to_tiered_times` →
-`"-1 Days, 23 Hours, 58 Minutes, and 59 Seconds"`; `" foo-bar  baz! àè ".likeize` → `"foo%bar%baz"`;
-`"true"`, `"TRUE"`, `"True"`.to_bool → `true`, `"yes"`, `"1"`, `"t"`, `"false"` → `false`;
-`nil.to_bool` and `NilClass.to_bool` → `false`; `true` and `1` do not respond to `to_bool`. *Intended* (maintainer, 2026-12-13, [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14)): drop: the four extension files and the `tiered_times` locale keys are deleted (thecore_ui_commons keeps its own), and this entry with them.
-
-**BC-076 An empty ability.** *Today*: Given thecore_auth_commons' `Ability`, then
-`Abilities::ThecoreBackendCommons.new(user)` adds no rule for `nil`, a user or an admin; a signed-in
-object without `admin?` raises `NoMethodError`. *Intended* (maintainer, 2026-12-13, [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14)): drop: `Abilities::ThecoreBackendCommons` is deleted and this entry with it.
 
 **BC-077 Login failures do not tell which part was wrong.** Given Devise's messages, then
 `devise.failure.user.invalid` and `devise.failure.user.not_found_in_database` are both
