@@ -38,6 +38,18 @@ class TimeZoneAwareTest < ActiveSupport::TestCase
                  PushMessage.json_attrs[:methods].last(6)
   end
 
+  test 'BC-056 only blank and IANA identifiers are valid zones' do
+    [nil, '', 'Europe/Rome', 'UTC', 'America/Argentina/Buenos_Aires'].each do |zone|
+      assert new_message(sent_at_time_zone: zone).valid?, zone.inspect
+    end
+
+    ['Rome', 'Eastern Time (US & Canada)', '+02:00', '2', 'Mars/Base', 'bogus'].each do |zone|
+      msg = new_message(sent_at_time_zone: zone)
+      assert_not msg.valid?, zone.inspect
+      assert_includes msg.errors.details[:sent_at_time_zone], { error: :invalid }, zone.inspect
+    end
+  end
+
   test "BC-057 the record's zone localizes _record_tz, rendered with its offset in JSON" do
     msg = new_message(sent_at: TEN_UTC, sent_at_time_zone: 'America/New_York')
 

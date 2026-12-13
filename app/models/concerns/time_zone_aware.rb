@@ -46,8 +46,14 @@ module TimeZoneAware
     zone ? value.in_time_zone(zone) : value
   end
 
+  # Blank, or an IANA identifier (TZInfo::Timezone, e.g. "Europe/Rome", "UTC"): Rails' friendly
+  # names ("Rome") are refused, so a stored zone means the same to every client (BC-056, #31).
   def self.valid_zone?(value)
-    value.blank? || ActiveSupport::TimeZone[value].present?
+    value.blank? || iana_identifiers.include?(value)
+  end
+
+  def self.iana_identifiers
+    @iana_identifiers ||= TZInfo::Timezone.all_identifiers.to_set.freeze
   end
 
   def self.validate_zone(record, attr)
