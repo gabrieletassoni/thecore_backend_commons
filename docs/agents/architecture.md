@@ -14,7 +14,7 @@ Include in ActionMailer subclasses to configure SMTP from `ThecoreSettings` at s
 ## Lib
 
 **`ThecoreBackendCommons::SmtpConfig`** — reads SMTP settings from `ThecoreSettings` (ns: `:smtp`).
-**`ThecoreBackendCommons::SmtpTester`** — sends a test email; callable via `SmtpTester.call("me@example.com")`.
+**`ThecoreBackendCommons::SmtpTester`** — sends a test email; callable via `SmtpTester.call("me@example.com")` (recipient required; problems print `ERROR: …` and return `false`; subject and body use `main.app_name`; sender `smtp.from`, else `smtp.user_name`, else `noreply@localhost`).
 **`ThecoreBackendCommons::ActivityLog`** — record-change messages on the `messages` Action Cable room: the setting `action_cable.broadcast_record_changes` (off by default, cached per process) and the message shape (never the record). See `docs/agents/action-cable.md`; frontend contract in `docs/frontend/action-cable.md`.
 
 ## SMTP settings (ns: `:smtp`)

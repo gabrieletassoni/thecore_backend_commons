@@ -271,6 +271,6 @@ rails thecore_backend_commons:smtp:test[destinatario@example.com]
 ThecoreBackendCommons::SmtpTester.call("destinatario@example.com")
 ```
 
-Se non si passa un indirizzo, in entrambi i casi viene usato `ThecoreSettings myapp.default_email`.
+Il destinatario è obbligatorio (dal 3.19.0 non c'è più il ripiego su `myapp.default_email`). Il mittente è `smtp.from`, altrimenti `smtp.user_name`, altrimenti `noreply@localhost`; oggetto e testo riportano `main.app_name`.
 
-Lo tester stampa i parametri SMTP effettivamente usati (inclusi `tls` e `enable_starttls_auto`) prima di tentare la consegna. Restituisce `true`/`false` dal console e exit code `1` dal rake task in caso di errore.
+Lo tester stampa i parametri SMTP effettivamente usati (inclusi `tls` e `enable_starttls_auto`) prima di tentare la consegna. Restituisce `true`/`false` dal console e exit code `1` dal rake task in caso di errore: ogni problema (destinatario mancante, `smtp.address` vuoto, errore di consegna) è stampato come `ERROR: …`, senza stack trace.

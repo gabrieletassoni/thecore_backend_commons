@@ -477,8 +477,8 @@ seeds (`port 587`, `authentication "none"`, `enable_starttls_auto true`).
 | BC-049 | external integrations | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
 | BC-050 | security | confirmed | `test/lib/thecore_backend_commons/smtp_config_test.rb` |
 | BC-051 | host contract | disputed: [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17) | |
-| BC-052 | other | disputed: [#16](https://github.com/gabrieletassoni/thecore_backend_commons/issues/16) | |
-| BC-053 | other | disputed: [#16](https://github.com/gabrieletassoni/thecore_backend_commons/issues/16) | |
+| BC-052 | other | confirmed | `test/lib/thecore_backend_commons/smtp_tester_test.rb` |
+| BC-053 | other | confirmed | `test/lib/thecore_backend_commons/smtp_tester_test.rb` |
 | BC-054 | host contract | confirmed | `test/db/seeds_test.rb` |
 
 
@@ -514,19 +514,25 @@ delivery method is `Mail::SMTP` with `SmtpConfig.delivery_options` (`address: "s
 port: 2525`); with a blank address the message keeps the app's delivery method (`:smtp` in every
 environment, BC-073). `smtp_setting(:from)` returns `smtp.from`'s raw value (nil when absent). *Intended* (maintainer, 2026-12-13, [#17](https://github.com/gabrieletassoni/thecore_backend_commons/issues/17)): with a blank address the message keeps the host's delivery method, which is `:smtp` only in production (BC-073) and the host's own (`:test` in test) elsewhere; `SmtpDeliverable`'s comment says so.
 
-**BC-052 The SMTP tester.** *Today*: When `SmtpTester.call(recipient)`: with a blank recipient it uses
-`myapp.default_email`; with neither it raises `ArgumentError` "No recipient given and
-myapp.default_email is not configured."; with a blank `smtp.address` it raises `ArgumentError`
-"smtp.address is not configured in ThecoreSettings."; otherwise it prints address, port, domain,
-user name, authentication, TLS, STARTTLS and `from` (never the password), sends a mail from
-`smtp.from` (or `"noreply@myapp.local"`) to the recipient with subject
-`"[MyApp] SMTP test — <YYYY-MM-DD HH:MM:SS Z>"`, prints `OK: email delivered successfully.` and
-returns `true`; a delivery error prints `ERROR: <Class>: <message>` (e.g.
-`Errno::ECONNREFUSED: Connection refused - connect(2) for "127.0.0.1" port 9`) and returns `false`. *Intended* (maintainer, 2026-12-13, [#16](https://github.com/gabrieletassoni/thecore_backend_commons/issues/16)): the recipient is required (no `myapp.default_email` fallback; a missing one prints `ERROR: …` and returns `false`, BC-053); subject and body use `main.app_name` instead of MyApp; the sender is `smtp.from`, else `smtp.user_name`, else `noreply@localhost`.
+**BC-052 The SMTP tester.** When `SmtpTester.call(recipient)`: with a blank recipient it prints
+`ERROR: No recipient given.` and returns `false` (no fallback, nothing sent); with a blank
+`smtp.address` it prints `ERROR: smtp.address is not configured in ThecoreSettings.` and returns
+`false`; otherwise it prints address, port, domain, user name, authentication, TLS, STARTTLS and
+the sender (never the password), sends a mail from `smtp.from`, else `smtp.user_name`, else
+`noreply@localhost`, to the recipient with subject
+`"[<main.app_name>] SMTP test — <YYYY-MM-DD HH:MM:SS Z>"` and a body naming `main.app_name`
+(`"Thecore"` when blank), prints `OK: email delivered successfully.` and returns `true`; a delivery
+error prints `ERROR: <Class>: <message>` (e.g.
+`Errno::ECONNREFUSED: Connection refused - connect(2)`) and returns `false`. Fixed in 3.19.0 (#16):
+before it, a blank recipient fell back to `myapp.default_email`, a missing one or a blank address
+raised `ArgumentError`, the subject and body said MyApp and the sender fallback was
+`noreply@myapp.local`.
 
-**BC-053 The SMTP test task.** *Today*: When `bin/rails thecore_backend_commons:smtp:test[you@example.com]`
-(or without the argument), then it runs the tester and exits with status 1 when it returns `false`;
-an `ArgumentError` aborts the task (status 1, read only). *Intended* (maintainer, 2026-12-13, [#16](https://github.com/gabrieletassoni/thecore_backend_commons/issues/16)): a missing recipient or address prints `ERROR: <message>` and the tester returns `false`, so the task exits 1 without a stack trace.
+**BC-053 The SMTP test task.** When `bin/rails thecore_backend_commons:smtp:test[you@example.com]`
+(or without the argument), then it runs the tester and exits with status 1 when it returns
+`false`, after its `ERROR: …` line and without a stack trace (a missing recipient or address
+included). Fixed in 3.19.0 (#16): before it, a missing recipient or address aborted the task with an
+`ArgumentError` and its stack trace.
 
 **BC-054 SMTP keys are seeded blank.** Given `db/seeds.rb` on a new installation, then the rows
 `smtp.from`, `address`, `port`, `domain`, `user_name`, `password`, `authentication`,
