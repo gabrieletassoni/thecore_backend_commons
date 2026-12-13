@@ -562,7 +562,7 @@ functions in `app/lib/analytics_extract_csv.rb`, `app/lib/punch_clock_sql.rb`,
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | BC-055 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
-| BC-056 | data integrity | disputed: [#31](https://github.com/gabrieletassoni/thecore_backend_commons/issues/31) | existing, not id-named: `test/models/push_message_test.rb` |
+| BC-056 | data integrity | confirmed | `test/models/time_zone_aware_test.rb` |
 | BC-057 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
 | BC-058 | host contract | disputed: [#32](https://github.com/gabrieletassoni/thecore_backend_commons/issues/32) | |
 | BC-059 | host contract | confirmed | `test/models/time_zone_aware_test.rb` |
@@ -575,9 +575,13 @@ methods are merged into the class's `json_attrs[:methods]` (a `json_attrs` class
 created when missing): `PushMessage.json_attrs[:methods]` ends with `:sent_at_server_tz,
 :sent_at_record_tz, :received_at_server_tz, :received_at_record_tz, :read_at_server_tz, :read_at_record_tz`.
 
-**BC-056 Which zones are valid.** *Today*: Given a `<field>_time_zone` of `nil`, `""`, `"Europe/Rome"`,
-`"UTC"` or `"Rome"`, then the record is valid; `"+02:00"`, `"2"`, `"Mars/Base"` or `"bogus"` add
-error `:invalid` on that attribute. *Intended* (maintainer, 2026-12-13, [#31](https://github.com/gabrieletassoni/thecore_backend_commons/issues/31)): only IANA identifiers (`TZInfo::Timezone` names) and blank are valid: `"Rome"` adds `:invalid`. Before the change, a read-only check of the stored `*_time_zone` and `main.time_zone` values on Labs decides a data migration to IANA names.
+**BC-056 Which zones are valid.** Given a `<field>_time_zone` of `nil`, `""`, `"Europe/Rome"`,
+`"UTC"` or `"America/Argentina/Buenos_Aires"` (IANA identifiers, `TZInfo::Timezone`), then the
+record is valid; `"Rome"`, `"Eastern Time (US & Canada)"` (Rails' friendly names), `"+02:00"`,
+`"2"`, `"Mars/Base"` or `"bogus"` add error `:invalid` on that attribute. A read-only check of every
+Labs backend on 2026-12-13 found only IANA values stored (`main.time_zone` and every `*_time_zone`
+column), so no data migration was needed. Fixed in 3.19.0 (#31): before it, any name
+`ActiveSupport::TimeZone[]` knew was valid, Rails' friendly names (`"Rome"`) included.
 
 **BC-057 Localized values.** Given `sent_at` 2026-07-01 10:00 UTC: with `sent_at_time_zone
 "America/New_York"`, `sent_at_record_tz` is `2026-07-01 06:00:00 -0400`, rendered in JSON as
@@ -593,7 +597,8 @@ a `main.time_zone` row created after the first read is not seen in that process.
 **BC-059 The module functions.** `TimeZoneAware.localize(value, zone_name)`: `nil` value → `nil`;
 `"Europe/Rome"` → `2026-07-01 12:00:00 +0200` for 10:00 UTC; blank, `"+02:00"`, `"2"` or unknown
 names → the value unchanged. `valid_zone?(value)`: blank → `true`, else whether
-`ActiveSupport::TimeZone[value]` exists. A model declaring a field without its `_time_zone` column
+`value` is an IANA identifier (BC-056: `"Europe/Rome"` → `true`, `"Rome"` → `false`; until 3.19.0, whether
+`ActiveSupport::TimeZone[value]` existed). A model declaring a field without its `_time_zone` column
 is valid and localizes `_record_tz` with the server zone.
 
 ## Default modules and base record concern
