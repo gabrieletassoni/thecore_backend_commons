@@ -1,6 +1,5 @@
 require "test_helper"
 require "minitest/mock"
-require "ostruct"
 
 # config/initializers/application_config.rb sets the host's asset prefix only when the host has an
 # asset pipeline (Sprockets or Propshaft define config.assets): this gem declares none, the asset
@@ -16,7 +15,7 @@ class ApplicationConfigTest < ActiveSupport::TestCase
   end
 
   def boot_initializer(config)
-    Rails.stub(:application, OpenStruct.new(config: config)) { load INITIALIZER }
+    Rails.stub(:application, Struct.new(:config).new(config)) { load INITIALIZER }
   end
 
   test "BC-070 boots in a host without an asset pipeline" do
@@ -25,7 +24,7 @@ class ApplicationConfigTest < ActiveSupport::TestCase
 
   test "BC-070 puts the host's assets under RAILS_RELATIVE_URL_ROOT" do
     config = StandInConfig.new(without: [:assets])
-    assets = OpenStruct.new
+    assets = Struct.new(:prefix).new
     config.define_singleton_method(:assets) { assets }
     previous = ENV["RAILS_RELATIVE_URL_ROOT"]
     ENV["RAILS_RELATIVE_URL_ROOT"] = "/myapp"
@@ -94,7 +93,7 @@ class ApplicationConfigTest < ActiveSupport::TestCase
   end
 
   test "BC-073 mail goes through SMTP only in production" do
-    mailer = OpenStruct.new
+    mailer = Struct.new(:delivery_method).new
     config = StandInConfig.new(without: %i[assets action_mailer])
     config.define_singleton_method(:action_mailer) { mailer }
 

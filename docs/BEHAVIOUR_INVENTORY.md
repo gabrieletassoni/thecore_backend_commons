@@ -711,12 +711,12 @@ leave `allowed_request_origins` commented out); spot_delivery_receipts' `test/ab
 loads the removed `Abilities::ThecoreBackendCommons` (its two tests go with this gem's 3.19.0); MyApp ACME'
 `test/integration/pdf_custom_action_authorization_test.rb:74` relies on `delivery_method = :smtp`;
 model_driven_api uses `HttpAcceptLanguage::AutoLocale` (`app/controllers/api/v2/application_controller.rb:3`)
-without declaring `http_accept_language`; zpl_management uses `ULID.generate`
+and declares `http_accept_language` since 3.24.1; zpl_management uses `ULID.generate`
 (`config/initializers/concern_endpoint_printer.rb:113`) and `active_storage_validations`' `attached:`
-(`app/models/label_image.rb:8`) without declaring them; thecore_ui_commons ships the same
-`tiered_times` locale keys. No caller of `to_tiered_times`, `likeize`, `to_bool`, `seed_dump`,
-`ostruct` or `csv` through this gem was found (thecore_download_documents and myapp use `CSV` and
-declare `csv` themselves).
+(`app/models/label_image.rb:8`) and declares them since 3.4.1; thecore_ui_commons ships its own
+`tiered_times` locale keys; thecore_download_documents declares `csv`; myapp uses `CSV`
+(`app/lib/analytics_extract_csv.rb`) without declaring `csv`. No caller of `to_tiered_times`,
+`likeize`, `to_bool` or `seed_dump` was found.
 
 Removed in 3.19.0 ([#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14),
 maintainer, 2026-12-13): the no-op `config.active_storage.configure :Disk` line (BC-072), the core
@@ -734,7 +734,7 @@ thecore_ui_commons keeps its own) (BC-075), and the empty `Abilities::ThecoreBac
 | BC-074 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
 | BC-077 | other | confirmed | |
 | BC-078 | security | confirmed | `test/initializers/engine_migrations_test.rb` |
-| BC-079 | host contract | disputed: [#33](https://github.com/gabrieletassoni/thecore_backend_commons/issues/33) | |
+| BC-079 | host contract | confirmed | `test/gemspec_test.rb` |
 | BC-080 | other | confirmed | |
 | BC-084 | security | confirmed | `test/gemspec_test.rb` |
 
@@ -786,10 +786,16 @@ migrations from the gem without copying them (the Dummy app's test database is b
 their versions are unique across the host's migration paths (`20260908000010` placed past myapp's
 `2026090800000{1..9}`, `20261213000001` for BC-031's foreign key).
 
-**BC-079 Libraries every host gets.** *Today*: Given a host bundling this gem, then `WebPush`, `SolidCable`,
-`Roo`, `CSV`, `ULID`, `SeedDump`, `HttpAcceptLanguage`, `ActiveStorageValidations`, `OpenStruct`,
-`deep_merge` (Rails compat), `rails-i18n` and `devise-i18n` are loaded (`defined?` is `"constant"`
-for each) without the host declaring them. *Intended* (maintainer, 2026-12-13, [#33](https://github.com/gabrieletassoni/thecore_backend_commons/issues/33)): once model_driven_api ([model_driven_api#14](https://github.com/gabrieletassoni/model_driven_api/issues/14): `http_accept_language`) and zpl_management ([private ticket 7149]((private ticket)): `ulid`, `ostruct`, `active_storage_validations`) declare what they use, this gem stops bringing `ostruct`, `csv`, `ulid`, `seed_dump`, `http_accept_language` and `active_storage_validations` (`roo`: BC-084); `rails-i18n` and `devise-i18n` stay.
+**BC-079 Libraries every host gets.** Given a host bundling this gem, then `WebPush`, `SolidCable`,
+`JWT`, `deep_merge` (Rails compat), `rails-i18n` and `devise-i18n` are loaded without the host
+declaring them, and nothing this gem's code does not use: `ostruct`, `csv`, `ulid`, `seed_dump`,
+`http_accept_language`, `active_storage_validations` and `roo` (BC-084) are not dependencies.
+Their users declare them: model_driven_api 3.24.1 `http_accept_language`
+([model_driven_api#14](https://github.com/gabrieletassoni/model_driven_api/issues/14)), zpl_management
+3.4.1 `ulid`, `ostruct`, `active_storage_validations` ([private ticket 7149]((private ticket))),
+thecore_download_documents `csv`; myapp uses `CSV` without declaring `csv` (on Ruby 3.3 it loads
+the default gem, with a warning). Fixed in 3.19.0 (#33): before it, every host got `CSV`, `ULID`,
+`SeedDump`, `HttpAcceptLanguage`, `ActiveStorageValidations`, `OpenStruct` and `Roo` from this gem.
 
 **BC-080 The application name seed.** Given `db/seeds.rb` on a new installation, then
 `main.app_name` is `"The Core by Gabriele Tassoni"`; an existing value is kept.
@@ -824,7 +830,5 @@ Not integrations: `TimeZoneAware`'s `respond_to?(:json_attrs)` (a class attribut
 dependency closure named unguarded (`ThecoreSettings::Setting`, `::Settings`, `Thecore::Seed` in
 `db/seeds.rb`, `CanCan::Ability`, `User`, `BCrypt`, `JWT`, `WebPush`, `Mail`,
 `ThecoreBackgroundJobs`). The Dummy app's Gemfile adds only `pg`, `minitest` and
-`minitest-reporters`: no shipped code needs a gem missing from the gemspec. Declared but unused by
-this gem's code: `ostruct`, `csv`, `ulid`, `seed_dump`, `http_accept_language`,
-`active_storage_validations` (BC-079, dropped by [#33](https://github.com/gabrieletassoni/thecore_backend_commons/issues/33)). No dead branch
+`minitest-reporters`: no shipped code needs a gem missing from the gemspec. Since 3.19.0 (#33, #34) the gemspec declares nothing this gem's code does not use (BC-079, BC-084). No dead branch
 (kind D) was found.
