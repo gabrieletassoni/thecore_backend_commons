@@ -53,8 +53,8 @@ thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/trac
 | BC-009 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19) | |
 | BC-010 | host contract | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-011 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19) | |
-| BC-012 | security | disputed: [#18](https://github.com/gabrieletassoni/thecore_backend_commons/issues/18) | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
-| BC-013 | security | disputed: [#18](https://github.com/gabrieletassoni/thecore_backend_commons/issues/18) | |
+| BC-012 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
+| BC-013 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-014 | host contract | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-015 | security | disputed: [#20](https://github.com/gabrieletassoni/thecore_backend_commons/issues/20) | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
 
@@ -111,17 +111,20 @@ the JWT step runs, and the transaction is not aborted by a missing column.
 `encrypted_access_token`, when it connects with a JWT, then the token is first bcrypt-compared with
 every user's non-nil digest (no match), then decoded as a JWT: a valid JWT still connects. *Intended* (maintainer, 2026-12-13, [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19)): a token shaped like a JWT (three dot-separated base64url parts) skips the m2m scan and goes straight to the JWT decoder; any other token is bcrypt-compared as today.
 
-**BC-012 The default JWT check.** *Today*: Given no decoder registered (the default, HS256 with the secret
+**BC-012 The default JWT check.** Given no decoder registered (the default, HS256 with the secret
 of BC-013) and a user with id `U`, when it connects with `?token=` and: a token signed HS256 with
-the secret carrying `user_id: U` → connected; `user_id: "U"` (a string) → connected; no `exp` →
-connected (it never expires); `exp` in the past → rejected; `nbf` one hour ahead → rejected; signed
-with another secret → rejected; `alg: none` → rejected; HS512 with the same secret → rejected; no
-`user_id` (e.g. `sub: U`) → rejected; `user_id` of no user → rejected. *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/thecore_backend_commons/issues/18)): the default decoder requires `exp` (`required_claims: ["exp"]`): a token without `exp` is rejected; every other case as above.
+the secret carrying `user_id: U` and an `exp` in the future → connected; `user_id: "U"` (a string)
+→ connected; no `exp` → rejected; `exp` in the past → rejected; `nbf` one hour ahead → rejected;
+signed with another secret → rejected; `alg: none` → rejected; HS512 with the same secret →
+rejected; no `user_id` (e.g. `sub: U`) → rejected; `user_id` of no user → rejected. Fixed in 3.19.0
+(#18): before it, a token without `exp` connected (it never expired).
 
-**BC-013 The default decoder's secret.** *Today*: Given `Rails.application.credentials.secret_key_base` is
-blank, then the default decoder uses `ENV["SECRET_KEY_BASE"]`; with that unset too,
-`ThecoreBackendCommons.decode_jwt(token)` returns `nil` for every token and every JWT connection is
-rejected. *Intended* (maintainer, 2026-12-13, [#18](https://github.com/gabrieletassoni/thecore_backend_commons/issues/18)): the default decoder uses `Rails.application.secret_key_base` (credentials, `ENV["SECRET_KEY_BASE"]`, or development's generated `tmp/local_secret.txt`).
+**BC-013 The default decoder's secret.** Given no decoder registered, then the default decoder
+verifies with `Rails.application.secret_key_base`, read at every connection: `ENV["SECRET_KEY_BASE"]`,
+else the credentials' `secret_key_base`, else (development and test) the generated
+`tmp/local_secret.txt`; a token signed with any other secret is rejected. Fixed in 3.19.0 (#18):
+before it, the decoder used the credentials' `secret_key_base`, else `ENV["SECRET_KEY_BASE"]`, and
+with both unset every JWT connection was rejected.
 
 **BC-014 A registered decoder decides.** Given
 `ThecoreBackendCommons.jwt_decoder = ->(token) { … }` (process-wide; model_driven_api sets

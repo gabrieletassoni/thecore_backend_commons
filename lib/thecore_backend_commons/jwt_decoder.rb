@@ -10,11 +10,12 @@ module ThecoreBackendCommons
   #
   # Contract: a callable taking the token string and returning the verified payload (a Hash, read
   # as `payload[:user_id]` with indifferent access), or raising for a token it refuses. The default
-  # verifies the HS256 signature with the app's secret_key_base (and the `exp` claim).
+  # verifies the HS256 signature with Rails.application.secret_key_base (credentials,
+  # SECRET_KEY_BASE, or development's generated tmp/local_secret.txt: BC-013) and requires an `exp`
+  # claim in the future: a token that never expires is refused (BC-012, #18).
   module JwtDecoder
     DEFAULT = lambda do |token|
-      secret = ::Rails.application.credentials.dig(:secret_key_base).presence || ENV["SECRET_KEY_BASE"]
-      ::JWT.decode(token, secret, true, algorithm: "HS256")[0]
+      ::JWT.decode(token, ::Rails.application.secret_key_base, true, algorithm: "HS256", required_claims: ["exp"])[0]
     end
   end
 
