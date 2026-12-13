@@ -629,15 +629,15 @@ thecore_print_commons, corporate-printers, zpl_management, check-items, measure-
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-060 | host contract | confirmed | existing, not id-named: `test/lib/thecore_backend_commons/default_module_registry_test.rb` |
-| BC-061 | host contract | confirmed | existing, not id-named: `test/lib/thecore_backend_commons/default_module_registry_test.rb` |
-| BC-062 | host contract | confirmed | existing, not id-named: `test/lib/thecore_backend_commons/default_module_registry_test.rb` |
-| BC-063 | host contract | confirmed | existing, not id-named: `test/models/base_application_record_concern_registration_test.rb` |
-| BC-064 | host contract | confirmed | existing, not id-named: `test/models/base_application_record_concern_registration_test.rb` |
-| BC-065 | data integrity | confirmed | |
-| BC-066 | data integrity | confirmed | |
-| BC-067 | security | confirmed | |
-| BC-068 | host contract | confirmed | existing, not id-named: `test/lib/smart_merge_test.rb` |
+| BC-060 | host contract | confirmed | `test/lib/thecore_backend_commons/default_module_registry_test.rb`, `test/lib/thecore_backend_commons/default_module_registry_rules_test.rb` |
+| BC-061 | host contract | confirmed | `test/lib/thecore_backend_commons/default_module_registry_test.rb`, `test/lib/thecore_backend_commons/default_module_registry_rules_test.rb` |
+| BC-062 | host contract | confirmed | `test/lib/thecore_backend_commons/default_module_registry_test.rb`, `test/lib/thecore_backend_commons/default_module_registry_rules_test.rb` |
+| BC-063 | host contract | confirmed | `test/models/base_application_record_concern_registration_test.rb` |
+| BC-064 | host contract | confirmed | `test/models/base_application_record_concern_registration_test.rb` |
+| BC-065 | data integrity | confirmed | `test/models/base_application_record_concern_test.rb` |
+| BC-066 | data integrity | confirmed | `test/models/base_application_record_concern_test.rb` |
+| BC-067 | security | confirmed | `test/models/base_application_record_concern_test.rb` |
+| BC-068 | host contract | confirmed | `test/lib/smart_merge_test.rb` |
 
 
 **BC-060 Registering a default module.** When `DefaultModuleRegistry.register(Mod, applies_to: ->(klass) { … })`,
@@ -660,18 +660,20 @@ every gem's config initializers, so these two come after other gems' defaults), 
 `BaseApplicationRecordConcern` is included into every named `ApplicationRecord` subclass except
 `ActiveStorage::*` and `ActionText::*` (in the Dummy app: `PushMessage`, `PushSubscriber`, `User`;
 not `ThecoreSettings::Setting`, an `ActiveRecord::Base`), and `ThecoreBackendCommonsUserConcern`
-into the class named `User`. Classes defined before the hook get them at once, parents before
-children; an anonymous class gets neither and raises nothing; re-running `to_prepare` adds nothing.
+into the class named `User`. Classes defined before the hook (the Dummy app's `EarlyParentRecord`
+and `EarlyChildRecord`, required during boot) get them at once, parents before children, once; an
+anonymous class gets neither and raises nothing; re-running `to_prepare` adds nothing.
 
 **BC-064 Default json_attrs methods.** Given a model with `BaseApplicationRecordConcern`, then its
 `json_attrs` gets `methods: [:assets_paths, :rich_content_html]` merged into what is there: after
 model_driven_api's `{ except: [] }` → `{ except: [], methods: [:assets_paths, :rich_content_html] }`;
-a model's own concern in its class body merges on top. `User`, defined before the hook in the Dummy
-app, has `{ methods: [:assets_paths, :rich_content_html] }`.
+a model's own concern in its class body merges on top. A class defined before the hook (the Dummy
+app's `EarlyParentRecord`) gets only this gem's modules from the catch-up:
+`{ methods: [:assets_paths, :rich_content_html] }`.
 
-**BC-065 Rich content.** Given a model, then it has `has_rich_text :rich_content`, and
-`rich_content_html` is `rich_content.body.to_html`, or `nil` without rich content (read only for
-Action Text: stubbed in the Dummy app).
+**BC-065 Rich content.** Given a model, then it has `has_rich_text :rich_content` (Action Text,
+loaded for real in the Dummy app), and `rich_content_html` is `rich_content.body.to_html`
+(`"<p>Hello <strong>world</strong></p>"` renders with its markup), or `nil` without rich content.
 
 **BC-066 Attached assets.** Given a model, then it has `has_many_attached :assets` and
 `assets_paths` is
@@ -842,7 +844,7 @@ draft of 2026-12-13.
 | `app/channels/activity_log_channel.rb:4`, `app/channels/push_notification_channel.rb:1` `ApplicationCable::Channel` (unguarded superclass) | Record-change messages, Web Push | C | host contract: the host's `ApplicationCable::Channel` (thecore_generators writes it); the Dummy app's `test/dummy/app/channels/application_cable/channel.rb` |
 | `config/initializers/default_module_registry.rb:8` `install!(ApplicationRecord)`, `lib/thecore_backend_commons/engine.rb:25` `ApplicationRecord.descendants`; `app/models/push_*.rb` `< ApplicationRecord` (unguarded) | Default modules and base record concern | C | host contract: the host's `ApplicationRecord` (`primary_abstract_class`); the Dummy app's `test/dummy/app/models/application_record.rb` |
 | `config.assets` stub in `test/dummy/config/application.rb` | (thecore_background_jobs' jobs monitor) | C | host contract: the host's asset pipeline, which Mission Control - Jobs configures unguarded at boot; settled by thecore_background_jobs (BGJ-010, every host has Sprockets through thecore_ui_rails_admin) |
-| `has_rich_text` stub in `test/dummy/config/application.rb` (`ActiveSupport.on_load(:active_record)`, `unless respond_to?(:has_rich_text)`) | Default modules and base record concern | — | not an integration (Action Text is Rails), a test stub: removed by [#41](https://github.com/gabrieletassoni/thecore_backend_commons/issues/41) (maintainer, 2026-12-13: load Action Text in the Dummy app and test BC-065 for real) |
+| `has_rich_text` stub in `test/dummy/config/application.rb` (until 3.19.0) | Default modules and base record concern | — | not an integration (Action Text is Rails), a test stub: removed by [#41](https://github.com/gabrieletassoni/thecore_backend_commons/issues/41) (maintainer, 2026-12-13): Action Text is loaded in the Dummy app and BC-065 is tested for real |
 | `test/dummy/app/models/user.rb` (the Dummy app's own `User`, shadowing thecore_auth_commons') | WebSocket connection authentication, Web Push | — | not a guard: thecore_auth_commons is in the closure; removed by [#35](https://github.com/gabrieletassoni/thecore_backend_commons/issues/35) (maintainer, 2026-12-13): the Dummy app uses thecore_auth_commons' real `User`, its tables built by the engines' own migrations (`test/test_helper.rb`, no `schema.rb`), with a host-style Devise initializer (`test/dummy/config/initializers/devise.rb`, kind C) |
 
 Not integrations: `TimeZoneAware`'s `respond_to?(:json_attrs)` (a class attribute this gem's own

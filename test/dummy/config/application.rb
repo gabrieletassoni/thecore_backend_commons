@@ -38,15 +38,10 @@ module Dummy
     config.eager_load = false
 
     initializer "dummy.preload_stubs", before: :run_load_hooks do
-      ActiveSupport.on_load(:active_record) do
-        extend(Module.new do
-          def has_rich_text(*names)
-            names.each { |name| define_method(name) { nil } }
-          end
-        end) unless respond_to?(:has_rich_text)
-      end
-
       require File.expand_path("../app/models/application_record", __dir__)
+      # Defined before DefaultModuleRegistry's hook exists, as a model a host requires during boot:
+      # it gets this gem's concerns from the catch-up (BC-063, BC-064).
+      require File.expand_path("../lib/early_records", __dir__)
       require File.expand_path("../app/models/ability", __dir__)
       require File.expand_path("../app/channels/application_cable/connection", __dir__)
     end

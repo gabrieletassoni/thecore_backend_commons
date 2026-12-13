@@ -48,38 +48,38 @@ end
 class BaseApplicationRecordConcernRegistrationTest < ActiveSupport::TestCase
   DEFAULT_METHODS = %i[assets_paths rich_content_html].freeze
 
-  test "a model defined after boot gets the concern: rich content, assets, broadcasts, json_attrs methods" do
+  test "BC-063 a model defined after boot gets the concern: rich content, assets, broadcasts, json_attrs methods" do
     assert LateDefinedModel.include?(BaseApplicationRecordConcern)
     assert LateDefinedModel.reflect_on_association(:rich_text_rich_content)
     assert LateDefinedModel.reflect_on_association(:assets_attachments)
     assert_includes LateDefinedModel._commit_callbacks.map(&:filter), :message_ok
   end
 
-  test "the concern's json_attrs methods survive another gem's default that overwrites json_attrs" do
+  test "BC-064 the concern's json_attrs methods survive another gem's default that overwrites json_attrs" do
     assert_equal({ except: [], methods: DEFAULT_METHODS }, LateDefinedModel.json_attrs)
   end
 
-  test "a model's own json_attrs concern merges on top of the defaults" do
+  test "BC-064 a model's own json_attrs concern merges on top of the defaults" do
     assert_equal({ except: [], methods: DEFAULT_METHODS + [:own_method], include: [:user] }, ModelWithOwnJsonAttrs.json_attrs)
   end
 
-  test "ActiveStorage and ActionText classes never get it" do
+  test "BC-063 ActiveStorage and ActionText classes never get it" do
     assert_not ActiveStorage::ThecoreRegistrationProbe.include?(BaseApplicationRecordConcern)
     assert_not ActionText::ThecoreRegistrationProbe.include?(BaseApplicationRecordConcern)
   end
 
-  test "only User gets the user concern" do
+  test "BC-063 only User gets the user concern" do
     assert_not LateDefinedModel.include?(ThecoreBackendCommonsUserConcern)
     assert_not LateDefinedModel.reflect_on_association(:sent_push_messages)
   end
 
-  test "a concrete model under an abstract intermediate gets the concern once" do
+  test "BC-063 a concrete model under an abstract intermediate gets the concern once" do
     assert RegistrationConcreteChild.include?(BaseApplicationRecordConcern)
     assert_equal 1, RegistrationConcreteChild._commit_callbacks.count { |c| c.filter == :message_ok }
     assert_equal %i[assets_paths rich_content_html], RegistrationConcreteChild.json_attrs[:methods]
   end
 
-  test "running the to_prepare callbacks again, as a reload does, adds nothing twice" do
+  test "BC-063 running the to_prepare callbacks again, as a reload does, adds nothing twice" do
     ActiveSupport::Reloader.prepare!
 
     [LateDefinedModel, User].each do |model|
@@ -89,19 +89,35 @@ class BaseApplicationRecordConcernRegistrationTest < ActiveSupport::TestCase
     assert User.include?(ThecoreBackendCommonsUserConcern)
   end
 
-  test "an anonymous class neither gets it nor raises" do
+  test "BC-063 an anonymous class neither gets it nor raises" do
     anonymous = Class.new(ApplicationRecord)
 
     assert_not anonymous.include?(BaseApplicationRecordConcern)
   end
 
-  test "ApplicationRecord itself never gets it" do
+  test "BC-063 ApplicationRecord itself never gets it" do
     assert_not ApplicationRecord.include?(BaseApplicationRecordConcern)
   end
 
-  test "User gets both the base concern and the user concern" do
+  test "BC-063 User gets both the base concern and the user concern" do
     assert User.include?(BaseApplicationRecordConcern)
     assert User.include?(ThecoreBackendCommonsUserConcern)
     assert User.reflect_on_association(:sent_push_messages)
+  end
+
+  test "BC-063 in the Dummy app PushMessage, PushSubscriber and User get it, ThecoreSettings::Setting does not" do
+    [PushMessage, PushSubscriber, User].each { |model| assert model.include?(BaseApplicationRecordConcern), model.name }
+    assert_not ThecoreSettings::Setting.include?(BaseApplicationRecordConcern)
+  end
+
+  test "BC-063 classes defined before the hook get the concern once, parents before children" do
+    assert EarlyParentRecord.include?(BaseApplicationRecordConcern)
+    assert_equal 1, EarlyChildRecord.ancestors.count(BaseApplicationRecordConcern)
+    assert_equal 1, EarlyChildRecord._commit_callbacks.count { |c| c.filter == :message_ok }
+    assert_not EarlyParentRecord.include?(ThecoreBackendCommonsUserConcern)
+  end
+
+  test "BC-064 a class defined before the hook has only this gem's json_attrs methods" do
+    assert_equal({ methods: DEFAULT_METHODS }, EarlyParentRecord.json_attrs)
   end
 end
