@@ -19,11 +19,11 @@ class ApplicationConfigTest < ActiveSupport::TestCase
     Rails.stub(:application, OpenStruct.new(config: config)) { load INITIALIZER }
   end
 
-  test "boots in a host without an asset pipeline" do
+  test "BC-070 boots in a host without an asset pipeline" do
     assert_nothing_raised { boot_initializer(StandInConfig.new(without: [:assets])) }
   end
 
-  test "puts the host's assets under RAILS_RELATIVE_URL_ROOT" do
+  test "BC-070 puts the host's assets under RAILS_RELATIVE_URL_ROOT" do
     config = StandInConfig.new(without: [:assets])
     assets = OpenStruct.new
     config.define_singleton_method(:assets) { assets }
@@ -33,6 +33,64 @@ class ApplicationConfigTest < ActiveSupport::TestCase
     assert_equal "/mytask/assets", assets.prefix
   ensure
     ENV["RAILS_RELATIVE_URL_ROOT"] = previous
+  end
+
+  # Records what the initializer assigns on a stand-in config.
+  class RecordingConfig < StandInConfig
+    attr_reader :values
+
+    def initialize(...)
+      super
+      @values = {}
+    end
+
+    def relative_url_root=(value)
+      @values[:relative_url_root] = value
+    end
+
+    def routes_prefix=(value)
+      @values[:routes_prefix] = value
+    end
+
+    def prefix=(value)
+      @values[:assets_prefix] = value
+    end
+  end
+
+  def with_relative_url_root(value)
+    previous = ENV.fetch("RAILS_RELATIVE_URL_ROOT", nil)
+    value.nil? ? ENV.delete("RAILS_RELATIVE_URL_ROOT") : ENV["RAILS_RELATIVE_URL_ROOT"] = value
+    yield
+  ensure
+    ENV["RAILS_RELATIVE_URL_ROOT"] = previous
+  end
+
+  def booted_values(root)
+    config = RecordingConfig.new
+    with_relative_url_root(root) { boot_initializer(config) }
+    config.values
+  end
+
+  test "BC-069 relative_url_root is / without RAILS_RELATIVE_URL_ROOT, else its value" do
+    assert_equal "/", booted_values(nil)[:relative_url_root]
+    assert_equal "/mytask", booted_values("/mytask")[:relative_url_root]
+  end
+
+  test "BC-070 the asset prefix is /assets without RAILS_RELATIVE_URL_ROOT, // squeezed" do
+    assert_equal "/assets", booted_values(nil)[:assets_prefix]
+    assert_equal "/app/assets", booted_values("/app/")[:assets_prefix]
+  end
+
+  test "BC-071 Active Storage's routes prefix is blank without RAILS_RELATIVE_URL_ROOT, else its value" do
+    assert_equal "", booted_values(nil)[:routes_prefix]
+    assert_equal "/app", booted_values("/app")[:routes_prefix]
+  end
+
+  test "BC-071 the booted app's blob routes have no prefix" do
+    paths = Rails.application.routes.routes.map { |route| route.path.spec.to_s }.grep(/blobs/)
+
+    assert_equal ["/blobs/redirect/:signed_id/*filename(.:format)", "/blobs/proxy/:signed_id/*filename(.:format)",
+                  "/blobs/:signed_id/*filename(.:format)"], paths
   end
 
   test "BC-073 mail goes through SMTP only in production" do

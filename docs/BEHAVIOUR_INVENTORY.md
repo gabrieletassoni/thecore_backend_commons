@@ -719,22 +719,22 @@ declare `csv` themselves).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-069 | host contract | confirmed | |
-| BC-070 | host contract | confirmed | existing, not id-named: `test/initializers/application_config_test.rb` |
-| BC-071 | host contract | confirmed | |
+| BC-069 | host contract | confirmed | `test/initializers/application_config_test.rb` |
+| BC-070 | host contract | confirmed | `test/initializers/application_config_test.rb` |
+| BC-071 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-072 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-073 | host contract | confirmed | `test/initializers/application_config_test.rb` |
 | BC-074 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
 | BC-075 | host contract | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-076 | other | disputed: [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14) | |
 | BC-077 | other | confirmed | |
-| BC-078 | security | confirmed | |
+| BC-078 | security | confirmed | `test/initializers/engine_migrations_test.rb` |
 | BC-079 | host contract | disputed: [#33](https://github.com/gabrieletassoni/thecore_backend_commons/issues/33) | |
 | BC-080 | other | confirmed | |
 
 
 **BC-069 The app's sub-path.** Given `RAILS_RELATIVE_URL_ROOT` unset, then
-`config.relative_url_root` is `"/"`; set, it is its value.
+`config.relative_url_root` is `"/"`; set, it is its value (`"/mytask"`; set to `""`, `""`).
 
 **BC-070 The asset prefix only with an asset pipeline.** Given a host whose `config` responds to
 `assets` (Sprockets, as with RailsAdmin), then `config.assets.prefix` is
@@ -744,7 +744,11 @@ asset pipeline boots and nothing is set.
 **BC-071 Active Storage routes.** Given `RAILS_RELATIVE_URL_ROOT` unset, then
 `config.active_storage.routes_prefix` is `""` and the blob routes are
 `/blobs/redirect/:signed_id/*filename`, `/blobs/proxy/:signed_id/*filename` and
-`/blobs/:signed_id/*filename`; set, the prefix is its value (read only).
+`/blobs/:signed_id/*filename`; set, the prefix is its value. Probed in the Dummy app on 2026-12-13
+with `RAILS_RELATIVE_URL_ROOT=/app` (read only: it needs a boot with the variable): the routes are
+`/app/blobs/redirect/:signed_id/*filename` and the other two under `/app`, and
+`rails_blob_url(only_path: true)` (`assets_paths`, BC-066) is `"/app/app/blobs/redirect/<signed id>/a.txt"`:
+the sub-path twice, once from `relative_url_root` and once from the routes prefix.
 
 **BC-072 A no-op storage line.** *Today*: Given `config.active_storage.configure :Disk, root: <app>/storage`,
 then nothing is configured: the call returns `nil` and adds no key. *Intended* (maintainer, 2026-12-13, [#14](https://github.com/gabrieletassoni/thecore_backend_commons/issues/14)): drop: the line is deleted and this entry with it.
@@ -787,8 +791,9 @@ set the password-changed mail, the sign-out link and the minimum-length strings 
 
 **BC-078 The engine's migrations run in place.** Given a host, then this gem's `db/migrate` is
 appended to `config.paths["db/migrate"]`: `bin/rails db:migrate` runs the push and Solid Cable
-migrations from the gem without copying them; their versions are unique across the host
-(`20260908000010` placed past mytask's `2026090800000{1..9}`).
+migrations from the gem without copying them (the Dummy app's test database is built this way);
+their versions are unique across the host's migration paths (`20260908000010` placed past mytask's
+`2026090800000{1..9}`, `20261213000001` for BC-031's foreign key).
 
 **BC-079 Libraries every host gets.** *Today*: Given a host bundling this gem, then `WebPush`, `SolidCable`,
 `Roo`, `CSV`, `ULID`, `SeedDump`, `HttpAcceptLanguage`, `ActiveStorageValidations`, `OpenStruct`,
