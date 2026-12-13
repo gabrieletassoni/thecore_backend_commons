@@ -6,7 +6,6 @@ if Rails.application.config.respond_to?(:assets)
   Rails.application.config.assets.prefix = "#{ENV.fetch("RAILS_RELATIVE_URL_ROOT", "")}/assets".gsub('//', '/')
 end
 
-Rails.application.config.active_storage.configure :Disk, root: Rails.root.join("storage")
 Rails.application.config.active_storage.routes_prefix = ENV.fetch("RAILS_RELATIVE_URL_ROOT", "")
 
 # Production mail goes through SMTP (SmtpDeliverable / SmtpConfig read the settings at send time);
