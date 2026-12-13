@@ -18,7 +18,7 @@ class RecordChangeAfterRollbackTest < ActiveSupport::TestCase
     clean!
     ThecoreSettings::Setting.create!(ns: "action_cable", key: "broadcast_record_changes", raw: "true")
     ThecoreBackendCommons::ActivityLog.reset!
-    @user = User.create!(email: "rollback@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    @user = create_user(email: "rollback@example.com")
     @sent = []
   end
 

@@ -3,7 +3,7 @@ require "bcrypt"
 
 class PushMessageTest < ActiveSupport::TestCase
   def setup
-    @user = User.create!(email: "msg_test@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    @user = create_user(email: "msg_test@example.com")
     @subscriber = PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/msg1", p256dh: "key", auth: "auth")
   end
 
@@ -60,7 +60,7 @@ class PushMessageTest < ActiveSupport::TestCase
   end
 
   test "sender can be set to a user" do
-    sender = User.create!(email: "sender@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    sender = create_user(email: "sender@example.com")
     msg = PushMessage.create!(push_subscriber: @subscriber, title: "Hi", body: "Hello", sender: sender)
     assert_equal sender, msg.reload.sender
   end

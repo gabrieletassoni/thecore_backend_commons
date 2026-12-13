@@ -86,7 +86,7 @@ class SolidCableDeliveryTest < ActiveSupport::TestCase
   test "an invalid save reaches the client as valid: false" do
     ThecoreSettings::Setting.create!(ns: "action_cable", key: "broadcast_record_changes", raw: "true")
     ThecoreBackendCommons::ActivityLog.reset!
-    user = User.create!(email: "cable@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    user = create_user(email: "cable@example.com")
 
     # A lambda: the server is a Rack app, and stub would call it.
     ActionCable.stub(:server, -> { @server }) do

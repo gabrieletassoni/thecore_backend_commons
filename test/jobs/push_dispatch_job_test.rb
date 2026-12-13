@@ -4,7 +4,7 @@ require "minitest/mock"
 
 class PushDispatchJobTest < ActiveJob::TestCase
   def setup
-    @user = User.create!(email: "dispatch_job@example.com", encrypted_password: BCrypt::Password.create("password"))
+    @user = create_user(email: "dispatch_job@example.com")
     @subscriber = PushSubscriber.subscribe_for(@user, endpoint: "https://push.example.com/job-test", p256dh: "key", auth: "auth")
     @message = @subscriber.push_messages.create!(title: "Job Test", body: "Body")
   end

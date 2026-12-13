@@ -12,7 +12,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
   setup do
     ThecoreSettings::Setting.where(ns: "action_cable").delete_all
     ThecoreBackendCommons::ActivityLog.reset!
-    @user = User.create!(email: "broadcast@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    @user = create_user(email: "broadcast@example.com")
   end
 
   teardown do
@@ -105,7 +105,7 @@ class RecordChangeBroadcastTest < ActiveSupport::TestCase
     turn_on!
 
     assert_no_broadcasts(ROOM) do
-      user = User.create!(email: "other@example.com", encrypted_password: BCrypt::Password.create("password123"))
+      user = create_user(email: "other@example.com")
       user.update!(email: "renamed@example.com")
       user.destroy!
     end

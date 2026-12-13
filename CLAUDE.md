@@ -16,7 +16,7 @@ config/initializers/             application_config.rb (framework-imposed config
 lib/generators/                  thecore_backend_commons:install (writes the host's config/cable.yml)
 db/migrate/                      push_subscribers / push_messages / solid_cable_messages migrations
 lib/thecore_backend_commons/jwt_decoder.rb  JWT decoder extension point (ThecoreBackendCommons.jwt_decoder)
-test/dummy/                      PostgreSQL Dummy app (declares only this ATOM)
+test/dummy/                      PostgreSQL Dummy app (declares only this ATOM; thecore_auth_commons' real User, built by migrations)
 docs/BEHAVIOUR_INVENTORY.md      Behaviour inventory (thecore ADR 0013) and Optional integrations (ADR 0014)
 docs/frontend/action-cable.md    contract for frontend developers (connecting, channels, messages)
 docs/adr/  GLOSSARY.md  docs/agents/
@@ -44,9 +44,8 @@ When behaviour changes, update `CLAUDE.md` or the `docs/agents/` file it points 
 
 ```bash
 bundle install
-# Once per database: THECORE_BACKEND_COMMONS_TEST_DB (default thecore_backend_commons_test) names the
-# test database, so parallel runs (one per branch) don't collide.
-(cd test/dummy && RAILS_ENV=test bin/rails db:create)
+# THECORE_BACKEND_COMMONS_TEST_DB (default thecore_backend_commons_test) names the test database, so
+# parallel runs (one per branch) don't collide. The test helper creates and migrates it (no schema.rb).
 # The whole suite, as the ATOM CI line runs it (JUNIT_REPORT_DIR=tmp/junit also writes the JUnit XML)
 bundle exec rake test
 # One file
