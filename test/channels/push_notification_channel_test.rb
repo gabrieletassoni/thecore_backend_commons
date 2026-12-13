@@ -4,8 +4,8 @@ require "bcrypt"
 class PushNotificationChannelTest < ActionCable::Channel::TestCase
   tests PushNotificationChannel
   def setup
-    @user = User.create!(email: "push_test@example.com", encrypted_password: BCrypt::Password.create("password123"))
-    @other_user = User.create!(email: "other@example.com", encrypted_password: BCrypt::Password.create("password456"))
+    @user = create_user(email: "push_test@example.com")
+    @other_user = create_user(email: "other@example.com")
     @subscriber = PushSubscriber.subscribe_for(@user, endpoint: "https://example.com/push/1", p256dh: "key1", auth: "auth1")
     @other_subscriber = PushSubscriber.subscribe_for(@other_user, endpoint: "https://example.com/push/2", p256dh: "key2", auth: "auth2")
   end

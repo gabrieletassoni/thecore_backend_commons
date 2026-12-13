@@ -16,7 +16,7 @@ class RecordChangeBroadcastFailureTest < ActiveSupport::TestCase
     ThecoreSettings::Setting.where(ns: "action_cable").delete_all
     ThecoreSettings::Setting.create!(ns: "action_cable", key: "broadcast_record_changes", raw: "true")
     ThecoreBackendCommons::ActivityLog.reset!
-    @user = User.create!(email: "broken-cable@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    @user = create_user(email: "broken-cable@example.com")
   end
 
   teardown do

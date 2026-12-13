@@ -42,20 +42,20 @@ thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/trac
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| BC-001 | host contract | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
-| BC-002 | security | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
-| BC-003 | security | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
-| BC-004 | security | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
-| BC-005 | security | confirmed | |
-| BC-006 | security | confirmed | |
-| BC-007 | security | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
-| BC-008 | security | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
+| BC-001 | host contract | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-002 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-003 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-004 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-005 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-006 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-007 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
+| BC-008 | security | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-009 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19) | |
-| BC-010 | host contract | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
+| BC-010 | host contract | confirmed | `test/channels/application_cable/connection_test.rb` |
 | BC-011 | security | disputed: [#19](https://github.com/gabrieletassoni/thecore_backend_commons/issues/19) | |
 | BC-012 | security | disputed: [#18](https://github.com/gabrieletassoni/thecore_backend_commons/issues/18) | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
 | BC-013 | security | disputed: [#18](https://github.com/gabrieletassoni/thecore_backend_commons/issues/18) | |
-| BC-014 | host contract | confirmed | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
+| BC-014 | host contract | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-015 | security | disputed: [#20](https://github.com/gabrieletassoni/thecore_backend_commons/issues/20) | existing, not id-named: `test/channels/application_cable/connection_test.rb` |
 
 
@@ -756,7 +756,7 @@ draft of 2026-12-13.
 | `config/initializers/default_module_registry.rb:8` `install!(ApplicationRecord)`, `lib/thecore_backend_commons/engine.rb:25` `ApplicationRecord.descendants`; `app/models/push_*.rb` `< ApplicationRecord` (unguarded) | Default modules and base record concern | C | host contract: the host's `ApplicationRecord` (`primary_abstract_class`); the Dummy app's `test/dummy/app/models/application_record.rb` |
 | `config.assets` stub in `test/dummy/config/application.rb` | (thecore_background_jobs' jobs monitor) | C | host contract: the host's asset pipeline, which Mission Control - Jobs configures unguarded at boot; settled by thecore_background_jobs (BGJ-010, every host has Sprockets through thecore_ui_rails_admin) |
 | `has_rich_text` stub in `test/dummy/config/application.rb` (`ActiveSupport.on_load(:active_record)`, `unless respond_to?(:has_rich_text)`) | Default modules and base record concern | — | not an integration (Action Text is Rails), a test stub: removed by [#41](https://github.com/gabrieletassoni/thecore_backend_commons/issues/41) (maintainer, 2026-12-13: load Action Text in the Dummy app and test BC-065 for real) |
-| `test/dummy/app/models/user.rb` (the Dummy app's own `User`, shadowing thecore_auth_commons') | WebSocket connection authentication, Web Push | — | not a guard: thecore_auth_commons is in the closure; removed by [#35](https://github.com/gabrieletassoni/thecore_backend_commons/issues/35) (maintainer, 2026-12-13: the Dummy app uses thecore_auth_commons' real `User`) |
+| `test/dummy/app/models/user.rb` (the Dummy app's own `User`, shadowing thecore_auth_commons') | WebSocket connection authentication, Web Push | — | not a guard: thecore_auth_commons is in the closure; removed by [#35](https://github.com/gabrieletassoni/thecore_backend_commons/issues/35) (maintainer, 2026-12-13): the Dummy app uses thecore_auth_commons' real `User`, its tables built by the engines' own migrations (`test/test_helper.rb`, no `schema.rb`), with a host-style Devise initializer (`test/dummy/config/initializers/devise.rb`, kind C) |
 
 Not integrations: `TimeZoneAware`'s `respond_to?(:json_attrs)` (a class attribute this gem's own
 `BaseApplicationRecordConcern` also defines); `CableConnectionConcern`'s `env["warden"]&.user` and

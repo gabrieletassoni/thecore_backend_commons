@@ -47,7 +47,6 @@ module Dummy
       end
 
       require File.expand_path("../app/models/application_record", __dir__)
-      require File.expand_path("../app/models/user", __dir__)
       require File.expand_path("../app/models/ability", __dir__)
       require File.expand_path("../app/channels/application_cable/connection", __dir__)
     end

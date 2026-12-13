@@ -4,7 +4,7 @@ require "bcrypt"
 
 class PushNotificationServiceTest < ActiveSupport::TestCase
   def setup
-    @user = User.create!(email: "service_test@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    @user = create_user(email: "service_test@example.com")
     @subscriber = PushSubscriber.subscribe_for(
       @user,
       endpoint: "https://example.com/push/service1",

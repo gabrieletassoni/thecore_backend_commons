@@ -3,7 +3,7 @@ require "bcrypt"
 
 class PushSubscriberTest < ActiveSupport::TestCase
   def setup
-    @user = User.create!(email: "test@example.com", encrypted_password: BCrypt::Password.create("password123"))
+    @user = create_user(email: "test@example.com")
   end
 
   def teardown
