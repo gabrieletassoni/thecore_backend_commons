@@ -9,7 +9,9 @@ end
 Rails.application.config.active_storage.configure :Disk, root: Rails.root.join("storage")
 Rails.application.config.active_storage.routes_prefix = ENV.fetch("RAILS_RELATIVE_URL_ROOT", "")
 
-Rails.application.config.action_mailer.delivery_method = :smtp
+# Production mail goes through SMTP (SmtpDeliverable / SmtpConfig read the settings at send time);
+# development and test keep the host's own delivery method (:test in test): BC-073, #17.
+Rails.application.config.action_mailer.delivery_method = :smtp if Rails.env.production?
 
 # WebSocket handshakes: the app's own origin, the origins listed in ACTION_CABLE_ALLOWED_ORIGINS
 # (comma-separated: the frontends served from another origin), no Origin and file:// (BC-074, #21).

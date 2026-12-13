@@ -34,4 +34,21 @@ class ApplicationConfigTest < ActiveSupport::TestCase
   ensure
     ENV["RAILS_RELATIVE_URL_ROOT"] = previous
   end
+
+  test "BC-073 mail goes through SMTP only in production" do
+    mailer = OpenStruct.new
+    config = StandInConfig.new(without: %i[assets action_mailer])
+    config.define_singleton_method(:action_mailer) { mailer }
+
+    boot_initializer(config)
+    assert_nil mailer.delivery_method
+
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) { boot_initializer(config) }
+    assert_equal :smtp, mailer.delivery_method
+  end
+
+  test "BC-073 the test environment keeps the host's delivery method" do
+    assert_equal :test, Rails.application.config.action_mailer.delivery_method
+    assert_equal :test, ActionMailer::Base.delivery_method
+  end
 end

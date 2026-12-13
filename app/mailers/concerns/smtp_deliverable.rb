@@ -10,8 +10,9 @@
 #
 # The concern registers an after_action that overwrites the delivery method
 # with settings read from ThecoreSettings (ns: :smtp). If smtp.address is
-# blank the mailer falls back to whatever delivery_method is configured in
-# the Rails environment (e.g. :test or :letter_opener in development).
+# blank the message keeps the app's delivery method: :smtp in production
+# (imposed by this gem, with Rails' own smtp_settings), the host's own
+# elsewhere (:test in test, :letter_opener or similar in development).
 module SmtpDeliverable
   extend ActiveSupport::Concern
 
