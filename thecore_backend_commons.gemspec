@@ -28,8 +28,8 @@ Gem::Specification.new do |spec|
   # tested on. The upper bound stays because ATOMs commit no Gemfile.lock.
   spec.add_dependency "rails", ">= 8.1", "< 8.2"
   # 3.7: User#active_for_authentication? refuses a locked user; the ActionCable connection asks it
-  # (Odoo #6051). Before it, Devise's default lets everyone in.
-  spec.add_dependency "thecore_auth_commons", "~> 3.7"
+  # (Odoo #6051). 3.14: blank settings rows are seeded (AUTH-014), which the smtp seeds rely on (#13).
+  spec.add_dependency "thecore_auth_commons", "~> 3.14"
   # 3.1: Solid Queue runtime; the production queue adapter, the job failure policy and
   # DiscardedJobLogger moved there from this gem (thecore ADR 0017, #10).
   spec.add_dependency "thecore_background_jobs", "~> 3.1"
@@ -39,7 +39,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency "ostruct"
   # Settings read here directly (SMTP, VAPID, time zone, record-change messages); also reached through
   # thecore_auth_commons, declared because this gem names ThecoreSettings itself.
-  spec.add_dependency "thecore_settings", "~> 3.1"
+  # 3.7: secret settings (#13).
+  spec.add_dependency "thecore_settings", "~> 3.7"
   # The WebSocket JWT's default decoder (ThecoreBackendCommons.jwt_decoder, HS256 verify).
   spec.add_dependency "jwt", ">= 2.5", "< 4"
   # ThecoreBackendCommons.smart_merge (json_attrs composition), moved here from model_driven_api
