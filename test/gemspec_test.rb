@@ -31,11 +31,11 @@ class GemspecTest < Minitest::Test
     refute settings.requirement.satisfied_by?(Gem::Version.new("4.0.0"))
   end
 
-  # .xls was dropped (thecore_backend_commons#9, maintainer decision 2026-12-07): roo-xls brought
-  # `spreadsheet`, GPL-3.0, which the licence gate refuses. Spreadsheets are read with roo alone.
-  def test_reads_spreadsheets_with_roo_and_never_with_roo_xls
+  # BC-084: no spreadsheet reader at all since 3.19.0 (#34); roo-xls's `spreadsheet` is GPL-3.0
+  # (thecore_backend_commons#9), so neither may come back.
+  def test_bc_084_no_spreadsheet_reader_is_a_dependency
     names = SPEC.runtime_dependencies.map(&:name)
-    assert_includes names, "roo"
+    refute_includes names, "roo"
     refute_includes names, "roo-xls"
     refute_includes names, "spreadsheet"
   end

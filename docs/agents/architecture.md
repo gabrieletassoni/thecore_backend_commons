@@ -4,7 +4,7 @@
 
 ## Entry point
 
-`lib/thecore_backend_commons.rb` — requires all dependencies including `web-push` (for VAPID push notifications) and `roo` (spreadsheet import, used by the spot items importer). Only `.xlsx` and `.csv` are supported: `.xls` was dropped in 3.18.0 together with `roo-xls`, whose `spreadsheet` gem is GPL-3.0 (thecore_backend_commons#9, maintainer decision 2026-12-07); never add `roo-xls` back, and opening an `.xls` with `Roo::Spreadsheet.open` raises `ArgumentError`. roo is `~> 3.0` since 3.9.0 so the bundle can take rubyzip >= 3.4 (CVE-2026-85396). `test/lib/spreadsheet_import_test.rb` checks `.xlsx`/`.csv` parsing and the `.xls` refusal; `test/gemspec_test.rb` that neither `roo-xls` nor `spreadsheet` is a dependency.
+`lib/thecore_backend_commons.rb` — requires all dependencies including `web-push` (for VAPID push notifications). No spreadsheet reader since 3.19.0 (#34): `roo` left with the Spreadsheet import seam (its only user, thecore-example-items-importer, declares `roo ~> 3.0` itself); `roo-xls` had already gone in 3.18.0 because its `spreadsheet` gem is GPL-3.0 (#9). `test/gemspec_test.rb` checks that none of `roo`, `roo-xls`, `spreadsheet` is a dependency (BC-084).
 
 ## Mailer concerns
 
