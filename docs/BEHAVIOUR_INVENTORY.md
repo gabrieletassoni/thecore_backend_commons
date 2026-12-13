@@ -168,13 +168,10 @@ the callbacks `validation_ko` / `message_ok` / `message_ko` / `broadcast_record_
 callbacks is in [Default modules and base record concern](#default-modules-and-base-record-concern).
 
 Callers outside this gem: MyTask IMAS' `test/integration/record_change_broadcast_test.rb`;
-mytrack-default's migration `20261203120000_enable_activity_log_broadcast.rb` (turns the setting on
-for the on-demand inventory); the other users of the `"messages"` room, which broadcast their own
-topics there and subscribe through `ActivityLogChannel`: thecore_tcp_debug
-(`lib/root_actions/tcp_debug.rb:31`, `app/assets/javascripts/main_tcp_debug.js:7`; in nine of the
-ten hosts) and thecore-tracker-tracks (`lib/thecore_tracker_tracks.rb:120`,
-`app/models/concerns/endpoints/track.rb:123` and `:302`, `main_rfid_debug.js`, `main_rfid_check.js`;
-mytrack-default and the four mywarehouse hosts); the frontends per `docs/frontend/action-cable.md`.
+mytrack-default's migration `20261203120000_enable_activity_log_broadcast.rb` (turned the setting on
+for the on-demand inventory; no longer needed by the consoles since thecore-tracker-tracks 3.7.0);
+until thecore_tcp_debug 3.2.0 and thecore-tracker-tracks 3.7.0, those two ATOMs' consoles (BC-027);
+the frontends per `docs/frontend/action-cable.md`.
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
@@ -189,7 +186,7 @@ mytrack-default and the four mywarehouse hosts); the frontends per `docs/fronten
 | BC-024 | security | confirmed | `test/models/record_change_switch_test.rb` |
 | BC-025 | security | confirmed | `test/channels/activity_log_channel_test.rb` |
 | BC-026 | other | confirmed | `test/channels/activity_log_channel_test.rb` |
-| BC-027 | host contract | disputed: [#24](https://github.com/gabrieletassoni/thecore_backend_commons/issues/24) | |
+| BC-027 | host contract | confirmed | `test/channels/activity_log_channel_test.rb` |
 
 
 **BC-016 Off by default.** Given no `action_cable.broadcast_record_changes` row, or the seeded
@@ -255,10 +252,16 @@ that room. When off, the subscription is rejected.
 `{ "message": "ActionCable is connected and received: ping", "topic": "t" }` (`"general"` when
 `topic` is blank); any other `namespace` gets no answer.
 
-**BC-027 Other ATOMs share the room.** *Today*: Given thecore_tcp_debug or thecore-tracker-tracks broadcasts
-`{ topic: :tcp_debug | :rfid_debug | :rfid_raw_tag_reading, … }` to `"messages"`, then their pages
-receive it only through an `ActivityLogChannel` subscription, i.e. only where
-`broadcast_record_changes` is on (BC-016); mytrack-default turns it on by migration for this reason. *Intended* (maintainer, 2026-12-13, [#24](https://github.com/gabrieletassoni/thecore_backend_commons/issues/24)): thecore_tcp_debug ([thecore_tcp_debug#3](https://github.com/gabrieletassoni/thecore_tcp_debug/issues/3)) and thecore-tracker-tracks ([Odoo 7148](https://odoo.labs.bancolini.com/odoo/project.task/7148)) get their own admin-only channel, released first as a pair with this gem; `ActivityLogChannel` and `"messages"` carry only record-change messages and the ping, no other ATOM shares the room, and those consoles work whatever `broadcast_record_changes` holds.
+**BC-027 No other ATOM shares the room.** Given this gem, then `ActivityLogChannel` streams only
+`"messages"`, and only `ActivityLog` broadcasts there: the room carries record-change messages
+(BC-019) and nothing else (the ping of BC-026 answers the sender only). The consoles that used to
+share it have their own admin-only channels, which work whatever `broadcast_record_changes` holds:
+thecore_tcp_debug 3.2.0 `TcpDebugChannel` ([thecore_tcp_debug#3](https://github.com/gabrieletassoni/thecore_tcp_debug/issues/3))
+and thecore-tracker-tracks 3.7.0 `RfidDebugChannel` ([Odoo 7148](https://odoo.labs.bancolini.com/odoo/project.task/7148)).
+Fixed in 3.19.0 (#24): before it, those two ATOMs broadcast `{ topic: :tcp_debug | :rfid_debug |
+:rfid_raw_tag_reading, … }` to `"messages"`, so their pages worked only where record-change
+messages were on, and then every authenticated user received TCP debug output and raw RFID reads
+(mytrack-default turned the setting on by migration for this reason).
 
 ## Web Push
 
