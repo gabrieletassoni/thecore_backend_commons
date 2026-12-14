@@ -35,10 +35,11 @@ const consumer = createConsumer(`wss://${backendHost}/cable?token=${encodeURICom
   with an old token keeps retrying with it and is refused every time.
 - After logout, `consumer.disconnect()`.
 - The page's origin must be allowed. Since 3.20.0 nothing needs asking for the usual cases: the
-  frontend at the backend's `FRONTEND_URL` and the local dev servers (`http://localhost:5173`,
-  `:3000`, `:8080`, also on `127.0.0.1`) are accepted. Another frontend (a second subdomain, another
-  port) must be listed in the backend's `ACTION_CABLE_ALLOWED_ORIGINS` (comma-separated, e.g.
-  `https://admin.example.com`); otherwise the handshake is refused and the backend logs
+  frontend at the backend's `FRONTEND_URL`, the local dev servers (`http://localhost:5173`,
+  `:3000`, `:8080`, also on `127.0.0.1`) and, since 3.21.0, any frontend on a sibling subdomain of
+  the backend on the same scheme (backend `api.example.com` → `https://planner.example.com`) are
+  accepted. A frontend on another domain must be in the backend's `FRONTEND_URL` or
+  `ACTION_CABLE_ALLOWED_ORIGINS` (comma-separated, e.g. `https://app.other.com`); otherwise the handshake is refused and the backend logs
   `Request origin not allowed: <origin>`.
 - Behind a reverse proxy, `/cable` must forward the WebSocket upgrade headers (`Upgrade: websocket`,
   `Connection: upgrade`). Without them the backend logs `Failed to upgrade to WebSocket` and the

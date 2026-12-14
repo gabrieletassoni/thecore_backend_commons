@@ -20,10 +20,13 @@ comes with `bin/rails db:migrate`. Details: `docs/agents/action-cable.md`.
 
 **Allowed origins** (since 3.20.0, nothing to configure): the WebSocket accepts the backend's own
 origin (also the one Rails sees behind a reverse proxy, from `X-Forwarded-Proto`/`X-Forwarded-Host`),
-the origin of `FRONTEND_URL` (e.g. `https://app.example.com/login` gives `https://app.example.com`),
+since 3.21.0 every sibling subdomain of the backend's host on the same scheme (backend
+`api.example.com` → `https://planner.example.com`, `https://maintainer.example.com`; not for an IP
+address or a single-label host), the origins of `FRONTEND_URL` (one URL or a comma-separated list;
+`https://app.example.com/login` gives `https://app.example.com`),
 the local frontend dev servers (`http://localhost:5173`, `:3000`, `:8080` and the `127.0.0.1`
 equivalents), no `Origin` and `file://`. `ACTION_CABLE_ALLOWED_ORIGINS` (comma-separated) only adds
-extra frontends, e.g. a second one on another subdomain: `https://admin.example.com`. A blank or
+extra frontends on another domain, e.g. `https://app.other-domain.com`. A blank or
 invalid `FRONTEND_URL` logs a warning at boot. Any other origin is refused (`Request origin not
 allowed` in the log).
 

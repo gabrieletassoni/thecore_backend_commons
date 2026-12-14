@@ -2,14 +2,11 @@
 
 require 'test_helper'
 
-# BC-074, BC-085..BC-087: which Origins may open the WebSocket. Checked by Action Cable's own
-# handshake test (ActionCable::Connection::Base#allow_request_origin?, through the host's
-# ApplicationCable::Connection with CableConnectionConcern, as in production) on a backend served
-# at https://backend.example.
+# BC-074, BC-085..BC-087 (BC-088, BC-089: action_cable_sibling_origins_test.rb): which Origins may
+# open the WebSocket, by Action Cable's own handshake check (CableOriginHelper) on a backend served at
+# https://backend.example.
 class ActionCableOriginsTest < ActiveSupport::TestCase
-  BACKEND_HOST = 'backend.example'
-  LOCAL_DEV = %w[http://localhost:5173 http://localhost:3000 http://localhost:8080
-                 http://127.0.0.1:5173 http://127.0.0.1:3000 http://127.0.0.1:8080].freeze
+  include CableOriginHelper
 
   test "BC-074 with nothing set only the app's own origin, the local dev servers, no Origin and file:// are accepted" do
     allowed = origins_for(nil, frontend_url: nil)
@@ -108,22 +105,5 @@ class ActionCableOriginsTest < ActiveSupport::TestCase
     internal = { 'HTTP_HOST' => 'backend:3000' }
     assert_not origin_allowed?('https://backend.example', allowed, url: 'http://backend:3000/cable', headers: internal)
     assert origin_allowed?('http://backend:3000', allowed, url: 'http://backend:3000/cable', headers: internal)
-  end
-
-  private
-
-  def origins_for(extra, frontend_url:, logger: Logger.new(nil))
-    ThecoreBackendCommons.action_cable_allowed_origins(extra, frontend_url:, logger:)
-  end
-
-  def origin_allowed?(origin, allowed, url: "https://#{BACKEND_HOST}/cable", headers: { 'HTTP_HOST' => BACKEND_HOST })
-    server_config = ActionCable::Server::Configuration.new
-    server_config.allowed_request_origins = allowed
-    server_config.allow_same_origin_as_host = Rails.application.config.action_cable.allow_same_origin_as_host
-    server_config.logger = Logger.new(nil)
-    server = ActionCable::Server::Base.new(config: server_config)
-    env = Rack::MockRequest.env_for(url, headers)
-    env['HTTP_ORIGIN'] = origin if origin
-    ApplicationCable::Connection.new(server, env).send(:allow_request_origin?)
   end
 end

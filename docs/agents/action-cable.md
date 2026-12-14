@@ -96,7 +96,7 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
   `test/channels/activity_log_channel_test.rb` (rejected when off, streams when on,
   `receive` transmits only).
 
-## Allowed origins (convention over configuration, since 3.20.0, #44; first restricted in 3.19.0, #21)
+## Allowed origins (convention over configuration, since 3.20.0, #44, and 3.21.0, #45; first restricted in 3.19.0, #21)
 
 `config/initializers/application_config.rb` sets `config.action_cable.allow_same_origin_as_host = true`
 and `allowed_request_origins = ThecoreBackendCommons.action_cable_allowed_origins(ENV["ACTION_CABLE_ALLOWED_ORIGINS"], frontend_url: ENV["FRONTEND_URL"], logger: Rails.logger)`
@@ -107,13 +107,23 @@ and `allowed_request_origins = ThecoreBackendCommons.action_cable_allowed_origin
   (`X-Forwarded-Host` too): `CableConnectionConcern#allow_request_origin?` (BC-087). No trust is
   added: Rails already builds URLs from these headers, `config.hosts` (where the host sets it) still
   applies, and a browser cannot set them on a cross-site WebSocket;
-- the origin of `FRONTEND_URL` (`scheme://host[:port]`, lowercased, default port and path dropped);
-  blank or not an absolute `http(s)` URL: ignored, with a warning at boot (BC-085);
+- a **sibling** of the backend's host (`ThecoreBackendCommons.sibling_origin?`, called by the same
+  `allow_request_origin?`, BC-088, 3.21.0): same scheme as `request.scheme`, and a host under the
+  parent domain of `request.host` (the host minus its first label), on a dot boundary, any port.
+  Backend `api.labs.example.com` accepts `https://planner.labs.example.com`, never
+  `https://labs.example.com`, `https://xlabs.example.com` or `https://planner.labs.example.com.attacker.io`.
+  No sibling rule for an IP address, a single-label host or a parent that is a single label (a
+  TLD). Rationale: one backend serves several frontends (MyApp: planner and maintainer) on sibling
+  subdomains; the WebSocket is authenticated by the user's token, the origin check only defends
+  against other sites, and whoever controls a sibling subdomain controls the installation's domain;
+- the origins of `FRONTEND_URL` (one URL or a comma-separated list, BC-089; `scheme://host[:port]`,
+  lowercased, default port and path dropped); blank or not an absolute `http(s)` URL: ignored, with a
+  warning at boot (BC-085);
 - a local frontend dev server: `http://localhost:5173`, `:3000`, `:8080` and the `127.0.0.1`
   equivalents (`ThecoreBackendCommons::LOCAL_FRONTEND_DEV_ORIGINS`, BC-086);
 - one of the exact origins in `ACTION_CABLE_ALLOWED_ORIGINS`, comma-separated, scheme + host +
   port, no path (spaces and a trailing `/` are dropped; no wildcards): **only extra frontends**
-  (e.g. a second subdomain), never required; values set for 3.19.0 keep working (BC-074);
+  on another domain, never required; values set for 3.19.0 keep working (BC-074);
 - absent (`nil`: native clients, server-to-server) or `file://` (mobile app shells).
 
 Anything else is refused with `Request origin not allowed: <origin>` in the log. Behind an unknown
