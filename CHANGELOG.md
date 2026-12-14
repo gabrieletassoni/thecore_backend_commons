@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.21.0] - 2026-12-14
+
+### Changed
+- **WebSocket origins: sibling frontends with no configuration** (#45, BC-088): the WebSocket also accepts any origin on the backend's scheme whose host is a subdomain of the backend host's parent domain (the host minus its first label, on a dot boundary, as Rails' `request.host` gives it): backend `api.labs.example.com` → `https://*.labs.example.com`. Not for a backend reached by IP address, a single-label host or a host whose parent is a TLD. Look-alikes (`xlabs.example.com`, `planner.labs.example.com.attacker.io`) are refused. A frontend on another domain still goes in `FRONTEND_URL` or `ACTION_CABLE_ALLOWED_ORIGINS`.
+- **`FRONTEND_URL` may be a comma-separated list** (#45, BC-089).
+- **Hosts:** `ACTION_CABLE_ALLOWED_ORIGINS` can go wherever all its origins are siblings of the backend, `FRONTEND_URL` or the localhost dev servers.
+
 ## [3.20.0] - 2026-12-14
 
 ### Changed

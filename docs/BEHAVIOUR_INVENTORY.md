@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_backend_commons
 
-- **ATOM**: thecore_backend_commons, release line 3 (3.20.0)
+- **ATOM**: thecore_backend_commons, release line 3 (3.21.0)
 - **Last full audit**: 2026-12-13 (3.18.0; Phase B fixes and coverage landed in 3.19.0)
 - **Seams**: [WebSocket connection authentication](#websocket-connection-authentication) · [Record-change messages](#record-change-messages) · [Web Push](#web-push) · [Solid Cable adapter and install generator](#solid-cable-adapter-and-install-generator) · [SMTP settings and tester](#smtp-settings-and-tester) · [Time zone aware attributes](#time-zone-aware-attributes) · [Default modules and base record concern](#default-modules-and-base-record-concern) · [Framework-imposed host config](#framework-imposed-host-config)
 
@@ -740,6 +740,8 @@ thecore_ui_commons keeps its own) (BC-075), and the empty `Abilities::ThecoreBac
 | BC-085 | host contract | confirmed | `test/initializers/action_cable_origins_test.rb` |
 | BC-086 | host contract | confirmed | `test/initializers/action_cable_origins_test.rb` |
 | BC-087 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
+| BC-088 | security | confirmed | `test/initializers/action_cable_sibling_origins_test.rb` |
+| BC-089 | host contract | confirmed | `test/initializers/action_cable_sibling_origins_test.rb` |
 
 
 **BC-069 The app's sub-path.** Given `RAILS_RELATIVE_URL_ROOT` unset, then
@@ -845,6 +847,32 @@ app's own origin and `"https://backend.example"` is refused. Rails' own reading 
 followed (no trust added: `config.hosts`, where the host sets it, still applies; a browser cannot set
 them on a cross-site WebSocket). New in 3.20.0
 ([#44](https://github.com/gabrieletassoni/thecore_backend_commons/issues/44), maintainer, 2026-12-14).
+
+**BC-088 Sibling subdomains of the backend's host are accepted.** Given the backend reached at
+`https://mytask3dev-imas-admin.labs.bancolini.com` (Rails' `request.scheme` and `request.host`,
+`X-Forwarded-Host`/`X-Forwarded-Proto` as Rails reads them) and nothing configured, then
+`"https://mytask3dev-imas-default.labs.bancolini.com"`, `"https://mytask3dev-imas-user.labs.bancolini.com"`
+and `"https://mytask3dev-imas-user.labs.bancolini.com:8443"` are accepted (a subdomain of the parent
+domain `labs.bancolini.com`, the host minus its first label, on a dot boundary, any port), and
+`"http://mytask3dev-imas-user.labs.bancolini.com"` (other scheme), `"https://evil.example"`,
+`"https://labs.bancolini.com"`, `"https://xlabs.bancolini.com"`,
+`"https://evil-labs.bancolini.com.attacker.io"`, `"https://user.labs.bancolini.com.attacker.io"`,
+`"null"` and `"https://a b.labs.bancolini.com"` are refused. Given `http://mytask.imas.lan`, then
+`"http://planner.imas.lan"` is accepted and `"https://planner.imas.lan"` refused. Given a request at
+`Host: backend:3000` with `X-Forwarded-Host: api.imas.it` and `X-Forwarded-Proto: https`, then
+`"https://planner.imas.it"` is accepted and `"https://planner.evil.it"` refused. Given the backend
+reached at `10.0.0.5`, `[fd00::5]`, `backend` (single label) or `imas.it` (the parent would be a TLD),
+then no sibling rule applies (`"https://10.0.0.6"`, `"https://[fd00::6]"`, `"https://frontend"`,
+`"https://evil.it"` refused). New in 3.21.0
+([#45](https://github.com/gabrieletassoni/thecore_backend_commons/issues/45), maintainer, 2026-12-14):
+one backend with several frontends on sibling subdomains works with no configuration; the WebSocket
+is authenticated by the user's token anyway, the origin check is defence against other sites.
+
+**BC-089 FRONTEND_URL may list several frontends.** Given
+`FRONTEND_URL="https://one.example/app, https://two.example:8443 ,nope"`, then the first allowed
+origins are `"https://one.example"` and `"https://two.example:8443"`, both accepted, and a warning
+names `FRONTEND_URL "nope"`. New in 3.21.0
+([#45](https://github.com/gabrieletassoni/thecore_backend_commons/issues/45), maintainer, 2026-12-14).
 
 ## Optional integrations
 

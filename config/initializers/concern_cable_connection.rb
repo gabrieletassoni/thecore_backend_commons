@@ -92,12 +92,18 @@ module CableConnectionConcern
   # Behind a reverse proxy the backend's public origin is what Rails' request.base_url gives
   # (X-Forwarded-Proto and X-Forwarded-Host, read exactly as Rails reads them for URLs and checked
   # by config.hosts where the host sets it), not Action Cable's "<scheme>://<Host header>": a
-  # handshake whose Origin is that base URL is accepted too (BC-087, #44). A browser cannot set
-  # those headers on a cross-site WebSocket, so this trusts nothing Rails does not already trust.
-  # Everything else goes to Action Cable's own check (same origin, allowed_request_origins).
+  # handshake whose Origin is that base URL is accepted too (BC-087, #44), and so is one from a
+  # sibling subdomain of that host on the same scheme (the other frontends of the installation:
+  # ThecoreBackendCommons.sibling_origin?, BC-088, #45). A browser cannot set those headers on a
+  # cross-site WebSocket, so this trusts nothing Rails does not already trust. Everything else goes
+  # to Action Cable's own check (same origin, allowed_request_origins).
   def allow_request_origin?
-    return true if server.config.allow_same_origin_as_host && env["HTTP_ORIGIN"].present? &&
-                   env["HTTP_ORIGIN"] == request.base_url
+    origin = env["HTTP_ORIGIN"]
+    if origin.present? && server.config.allow_same_origin_as_host &&
+       (origin == request.base_url ||
+        ThecoreBackendCommons.sibling_origin?(origin, scheme: request.scheme, host: request.host))
+      return true
+    end
 
     super
   end
