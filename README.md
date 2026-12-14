@@ -18,11 +18,14 @@ Action Cable runs on **Solid Cable** in the app's own database (no Redis): the h
 `config/cable.yml` is written by `bin/rails generate thecore_backend_commons:install` and the table
 comes with `bin/rails db:migrate`. Details: `docs/agents/action-cable.md`.
 
-**Allowed origins** (since 3.19.0): the WebSocket accepts the backend's own origin, no `Origin` and
-`file://`, plus the exact origins listed in the environment variable `ACTION_CABLE_ALLOWED_ORIGINS`
-(comma-separated, e.g. `https://app.example.com,http://localhost:5173`). A frontend served from
-another host, subdomain or port must be listed there. Before 3.19.0 every `http(s)://` origin was
-accepted.
+**Allowed origins** (since 3.20.0, nothing to configure): the WebSocket accepts the backend's own
+origin (also the one Rails sees behind a reverse proxy, from `X-Forwarded-Proto`/`X-Forwarded-Host`),
+the origin of `FRONTEND_URL` (e.g. `https://app.example.com/login` gives `https://app.example.com`),
+the local frontend dev servers (`http://localhost:5173`, `:3000`, `:8080` and the `127.0.0.1`
+equivalents), no `Origin` and `file://`. `ACTION_CABLE_ALLOWED_ORIGINS` (comma-separated) only adds
+extra frontends, e.g. a second one on another subdomain: `https://admin.example.com`. A blank or
+invalid `FRONTEND_URL` logs a warning at boot. Any other origin is refused (`Request origin not
+allowed` in the log).
 
 ---
 

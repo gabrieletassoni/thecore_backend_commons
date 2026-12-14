@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_backend_commons
 
-- **ATOM**: thecore_backend_commons, release line 3 (3.19.0)
+- **ATOM**: thecore_backend_commons, release line 3 (3.20.0)
 - **Last full audit**: 2026-12-13 (3.18.0; Phase B fixes and coverage landed in 3.19.0)
 - **Seams**: [WebSocket connection authentication](#websocket-connection-authentication) · [Record-change messages](#record-change-messages) · [Web Push](#web-push) · [Solid Cable adapter and install generator](#solid-cable-adapter-and-install-generator) · [SMTP settings and tester](#smtp-settings-and-tester) · [Time zone aware attributes](#time-zone-aware-attributes) · [Default modules and base record concern](#default-modules-and-base-record-concern) · [Framework-imposed host config](#framework-imposed-host-config)
 
@@ -737,6 +737,9 @@ thecore_ui_commons keeps its own) (BC-075), and the empty `Abilities::ThecoreBac
 | BC-079 | host contract | confirmed | `test/gemspec_test.rb` |
 | BC-080 | other | confirmed | `test/db/seeds_test.rb` |
 | BC-084 | security | confirmed | `test/gemspec_test.rb` |
+| BC-085 | host contract | confirmed | `test/initializers/action_cable_origins_test.rb` |
+| BC-086 | host contract | confirmed | `test/initializers/action_cable_origins_test.rb` |
+| BC-087 | security | confirmed | `test/initializers/action_cable_origins_test.rb` |
 
 
 **BC-069 The app's sub-path.** Given `RAILS_RELATIVE_URL_ROOT` unset, then
@@ -762,18 +765,24 @@ environment files); in development and test the host's own delivery method is ke
 Dummy app's test environment). Fixed in 3.19.0 (#17): before it, `:smtp` was imposed in every
 environment, the test one included.
 
-**BC-074 WebSocket origins.** Given the backend at `https://backend.example` and
-`ACTION_CABLE_ALLOWED_ORIGINS` unset, then a handshake with Origin `"https://backend.example"` (the
-app's own: `allow_same_origin_as_host`, scheme from the request as Rails sees it behind the proxy),
-`"file://"` or no Origin is accepted, and `"https://evil.example"`, `"http://evil.example"`,
+**BC-074 WebSocket origins.** Given the backend at `https://backend.example`, `FRONTEND_URL` and
+`ACTION_CABLE_ALLOWED_ORIGINS` unset, then `config.action_cable.allowed_request_origins` is the local
+dev servers (BC-086) plus `["file://", nil]`, and a handshake with Origin `"https://backend.example"`
+(the app's own: `allow_same_origin_as_host`, scheme from the request as Rails sees it behind the
+proxy), `"file://"` or no Origin is accepted, and `"https://evil.example"`, `"http://evil.example"`,
 `"https://frontend.example"`, `"null"` and `"chrome-extension://abc"` are refused. Given
 `ACTION_CABLE_ALLOWED_ORIGINS=" https://frontend.example, http://localhost:5173/ ,,"`, then
-`config.action_cable.allowed_request_origins` is
-`["https://frontend.example", "http://localhost:5173", "file://", nil]` (comma-separated exact
-origins, trimmed, trailing `/` dropped, blanks ignored): those two are accepted besides the default
-ones, `"https://frontend.example.evil.example"` is refused. Fixed in 3.19.0 (#21): before it, the
-allowed origins were `[/http:\/\/*/, /https:\/\/*/, /file:\/\/*/, "file://", nil]`, so any
-`http(s)://` page could open a WebSocket with the user's cookie session.
+the allowed origins are `["https://frontend.example"]`, the local dev servers, `"file://"` and `nil`
+(comma-separated exact origins, trimmed, trailing `/` dropped, blanks ignored, duplicates removed):
+`"https://frontend.example"` is accepted besides the default ones,
+`"https://frontend.example.evil.example"` is refused. The variable is additive: given
+`FRONTEND_URL=https://frontend.example` and `ACTION_CABLE_ALLOWED_ORIGINS=https://second.example`,
+both origins are accepted. Fixed in 3.19.0 (#21): before it, the allowed origins were
+`[/http:\/\/*/, /https:\/\/*/, /file:\/\/*/, "file://", nil]`, so any `http(s)://` page could open a
+WebSocket with the user's cookie session. Changed in 3.20.0
+([#44](https://github.com/gabrieletassoni/thecore_backend_commons/issues/44), maintainer,
+2026-12-14): the variable is only for extra frontends, `FRONTEND_URL` and the dev servers come by
+default.
 
 **BC-077 Login failures do not tell which part was wrong.** Given Devise's messages, then
 `devise.failure.user.invalid` and `devise.failure.user.not_found_in_database` are both
@@ -805,6 +814,37 @@ is a runtime dependency (`roo-xls`'s `spreadsheet` is GPL-3.0, #9). Fixed in 3.1
 it, this gem brought `roo` (`.xlsx` and `.csv`) to every host, in a "Spreadsheet import" seam whose
 entries BC-081..BC-083 were deleted with it (ids not reused); the only reader,
 thecore-example-items-importer, declares and requires `roo ~> 3.0` itself since 3.5.0 (private ticket 6502).
+
+**BC-085 FRONTEND_URL's origin is accepted.** Given `FRONTEND_URL` (the variable every installer
+already sets for the frontend links) =
+`"https://frontend.example/app/login?x=1"`, `" HTTPS://Frontend.Example:443/ "`,
+`"http://frontend.example:8081"` or `"http://frontend.example:80"`, then the first allowed origin is
+respectively `"https://frontend.example"`, `"https://frontend.example"`,
+`"http://frontend.example:8081"`, `"http://frontend.example"` (scheme and host lowercased, default
+port and path dropped, as browsers send `Origin`) and a handshake with it is accepted, while
+`"http://frontend.example"`, `"https://frontend.example:8443"` and
+`"https://frontend.example.evil.example"` are refused for `https://frontend.example`. Given
+`FRONTEND_URL` unset, `""`, `"   "`, `"frontend.example"`, `"ftp://frontend.example"`, `"https://"`,
+`"http://exa mple.com"` or `"not a url"`, then nothing is added for it and a warning naming
+`FRONTEND_URL` is logged at boot. New in 3.20.0
+([#44](https://github.com/gabrieletassoni/thecore_backend_commons/issues/44), maintainer, 2026-12-14).
+
+**BC-086 Local frontend dev servers are accepted.** Given any configuration, then
+`http://localhost:5173`, `http://localhost:3000`, `http://localhost:8080`, `http://127.0.0.1:5173`,
+`http://127.0.0.1:3000` and `http://127.0.0.1:8080` are allowed origins (a frontend developer runs
+the frontend locally against any backend), and `http://localhost:4000`, `https://localhost:5173`
+and `http://localhost` are refused. New in 3.20.0
+([#44](https://github.com/gabrieletassoni/thecore_backend_commons/issues/44), maintainer, 2026-12-14).
+
+**BC-087 Behind a proxy the origin of Rails' `request.base_url` is accepted.** Given a handshake
+reaching the backend at `Host: backend:3000` over plain HTTP with `X-Forwarded-Host: backend.example`
+and `X-Forwarded-Proto: https`, then Origin `"https://backend.example"` is accepted (it is
+`request.base_url`, `CableConnectionConcern#allow_request_origin?`), `"http://backend.example"` and
+`"https://evil.example"` are refused; without the forwarded headers `"http://backend:3000"` is the
+app's own origin and `"https://backend.example"` is refused. Rails' own reading of the headers is
+followed (no trust added: `config.hosts`, where the host sets it, still applies; a browser cannot set
+them on a cross-site WebSocket). New in 3.20.0
+([#44](https://github.com/gabrieletassoni/thecore_backend_commons/issues/44), maintainer, 2026-12-14).
 
 ## Optional integrations
 

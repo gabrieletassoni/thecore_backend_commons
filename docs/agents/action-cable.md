@@ -96,24 +96,31 @@ Frontend-facing contract (connecting, channels, message shapes, what changed in 
   `test/channels/activity_log_channel_test.rb` (rejected when off, streams when on,
   `receive` transmits only).
 
-## Allowed origins (`ACTION_CABLE_ALLOWED_ORIGINS`, since 3.19.0, #21)
+## Allowed origins (convention over configuration, since 3.20.0, #44; first restricted in 3.19.0, #21)
 
 `config/initializers/application_config.rb` sets `config.action_cable.allow_same_origin_as_host = true`
-and `allowed_request_origins = ThecoreBackendCommons.action_cable_allowed_origins(ENV["ACTION_CABLE_ALLOWED_ORIGINS"])`
-(BC-074). A WebSocket handshake is accepted when its `Origin` is:
+and `allowed_request_origins = ThecoreBackendCommons.action_cable_allowed_origins(ENV["ACTION_CABLE_ALLOWED_ORIGINS"], frontend_url: ENV["FRONTEND_URL"], logger: Rails.logger)`
+(`lib/thecore_backend_commons.rb`). A WebSocket handshake is accepted when its `Origin` is:
 
-- the backend's own origin (`<scheme>://<Host header>`, the scheme as Rails sees it: behind a
-  TLS-terminating proxy, `X-Forwarded-Proto: https` must reach the app, or `https://…` is compared
-  with `http://…` and refused);
+- the backend's own origin, as Action Cable sees it (`<scheme>://<Host header>`, the scheme from
+  `X-Forwarded-Proto` behind a TLS-terminating proxy) **or** as Rails' `request.base_url` gives it
+  (`X-Forwarded-Host` too): `CableConnectionConcern#allow_request_origin?` (BC-087). No trust is
+  added: Rails already builds URLs from these headers, `config.hosts` (where the host sets it) still
+  applies, and a browser cannot set them on a cross-site WebSocket;
+- the origin of `FRONTEND_URL` (`scheme://host[:port]`, lowercased, default port and path dropped);
+  blank or not an absolute `http(s)` URL: ignored, with a warning at boot (BC-085);
+- a local frontend dev server: `http://localhost:5173`, `:3000`, `:8080` and the `127.0.0.1`
+  equivalents (`ThecoreBackendCommons::LOCAL_FRONTEND_DEV_ORIGINS`, BC-086);
 - one of the exact origins in `ACTION_CABLE_ALLOWED_ORIGINS`, comma-separated, scheme + host +
-  port, no path (`https://app.example.com,http://localhost:5173`; spaces and a trailing `/` are
-  dropped; no wildcards);
+  port, no path (spaces and a trailing `/` are dropped; no wildcards): **only extra frontends**
+  (e.g. a second subdomain), never required; values set for 3.19.0 keep working (BC-074);
 - absent (`nil`: native clients, server-to-server) or `file://` (mobile app shells).
 
-Unset, only the backend's own origin (RailsAdmin, pages served by the backend), no Origin and
-`file://` are accepted: **a frontend served from another origin (another host, subdomain or port)
-must be listed**, or its WebSocket is refused with `Request origin not allowed` in the log. Before
-3.19.0 any `http(s)://` origin was accepted (`[/http:\/\/*/, /https:\/\/*/, …]`).
+Anything else is refused with `Request origin not allowed: <origin>` in the log. Behind an unknown
+customer proxy the backend's own origin may not match (the proxy may rewrite `Host` or not forward
+`X-Forwarded-*`), which is why `FRONTEND_URL` is the main source: the frontend lives on another host
+anyway. Before 3.19.0 any `http(s)://` origin was accepted (`[/http:\/\/*/, /https:\/\/*/, …]`); in
+3.19.0 only the own origin unless the variable listed the frontend.
 
 ## Connection authentication (`config/initializers/concern_cable_connection.rb`)
 
