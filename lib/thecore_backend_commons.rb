@@ -59,8 +59,8 @@ module ThecoreBackendCommons
     origin_of(uri)
   rescue URI::InvalidURIError
     logger.warn("[thecore_backend_commons] FRONTEND_URL #{url.to_s.strip.inspect} is not an http(s) URL: " \
-                 "its origin is not added to the WebSocket allowed origins (set FRONTEND_URL, or list the " \
-                 "frontend in ACTION_CABLE_ALLOWED_ORIGINS)")
+                "its origin is not added to the WebSocket allowed origins (set FRONTEND_URL, or list the " \
+                "frontend in ACTION_CABLE_ALLOWED_ORIGINS)")
     nil
   end
   private_class_method :origin_of_frontend_url
