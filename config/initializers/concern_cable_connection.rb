@@ -86,4 +86,19 @@ module CableConnectionConcern
 
     user.update_columns(access_token_digest: Digest::SHA256.hexdigest(token), encrypted_access_token: nil) # rubocop:disable Rails/SkipsModelValidations -- as thecore-spot-overrides does
   end
+
+  private
+
+  # Behind a reverse proxy the backend's public origin is what Rails' request.base_url gives
+  # (X-Forwarded-Proto and X-Forwarded-Host, read exactly as Rails reads them for URLs and checked
+  # by config.hosts where the host sets it), not Action Cable's "<scheme>://<Host header>": a
+  # handshake whose Origin is that base URL is accepted too (BC-087, #44). A browser cannot set
+  # those headers on a cross-site WebSocket, so this trusts nothing Rails does not already trust.
+  # Everything else goes to Action Cable's own check (same origin, allowed_request_origins).
+  def allow_request_origin?
+    return true if server.config.allow_same_origin_as_host && env["HTTP_ORIGIN"].present? &&
+                   env["HTTP_ORIGIN"] == request.base_url
+
+    super
+  end
 end

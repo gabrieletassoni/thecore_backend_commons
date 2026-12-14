@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.20.0] - 2026-12-14
+
+### Changed
+- **WebSocket origins configure themselves** (#44, BC-074, BC-085..BC-087): besides the backend's own origin, no `Origin` and `file://`, the WebSocket now accepts by default the origin of **`FRONTEND_URL`** (`scheme://host[:port]`; blank or invalid: ignored with a warning at boot), the local frontend dev servers (`http://localhost:5173`, `:3000`, `:8080` and the `127.0.0.1` equivalents) and, behind a reverse proxy, the origin Rails' `request.base_url` gives (`X-Forwarded-Proto`/`X-Forwarded-Host`, as Rails already reads them). **`ACTION_CABLE_ALLOWED_ORIGINS` is now only additive** (extra frontends, e.g. a second subdomain) and never required; existing values keep working. **Hosts:** drop the variable where it only repeats `FRONTEND_URL` and the localhost dev servers; keep the extra origins.
+
 ## [3.19.0] - 2026-12-13
 
 Phase B of the ATOM test standard (thecore#43): every entry of `docs/BEHAVIOUR_INVENTORY.md` is
