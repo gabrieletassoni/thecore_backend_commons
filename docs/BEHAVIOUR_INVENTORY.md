@@ -63,7 +63,7 @@ thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/trac
 
 **BC-001 The host's connection gets this authentication.** Given a host that defines
 `ApplicationCable::Connection < ActionCable::Connection::Base` (empty, as every release/3 host's is),
-when the app finishes initializing, then `CableConnectionConcern` is included into it: the
+when the app boots (`to_prepare`), then `CableConnectionConcern` is included into it: the
 connection is `identified_by :current_user` and `connect` sets `current_user` to the verified user
 or rejects the connection. A host without `ApplicationCable::Connection` fails at boot with
 `NameError` (read only).

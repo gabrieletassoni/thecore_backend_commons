@@ -138,11 +138,6 @@ Lint/InterpolationCheck:
   Exclude:
     - 'test/initializers/job_handover_test.rb'
 
-# This cop supports safe autocorrection (--autocorrect).
-Lint/SendWithMixinArgument:
-  Exclude:
-    - 'config/initializers/after_initialize.rb'
-
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
 Metrics/AbcSize:
   Exclude:

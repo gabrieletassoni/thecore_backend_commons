@@ -36,5 +36,6 @@ class ConnectionReloadTest < ActiveSupport::TestCase
     assert_equal CONCERNS.keys, result['reloaded'], 'the reload must rebuild every class'
     CONCERNS.each_key { |klass| assert result['before'][klass], "#{klass} has its concern at boot" }
     assert_equal result['before'], result['after']
+    assert_equal ['current_user'], result['after']['identifiers']
   end
 end
