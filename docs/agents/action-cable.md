@@ -135,7 +135,7 @@ anyway. Before 3.19.0 any `http(s)://` origin was accepted (`[/http:\/\/*/, /htt
 ## Connection authentication (`config/initializers/concern_cable_connection.rb`)
 
 `CableConnectionConcern` is `include`d into the host's `ApplicationCable::Connection` (by
-`config/initializers/after_initialize.rb`) and identifies `current_user` for every WebSocket
+`config/initializers/after_initialize.rb`, from `to_prepare`) and identifies `current_user` for every WebSocket
 connection. `find_verified_user` tries, in order: an existing Warden/Devise session (cookie-based,
 e.g. RailsAdmin), a machine-to-machine token with REST's rules (thecore-example-overrides'
 `AuthorizeMachine2Machine`, since 3.19.0, #19/#43): a token containing a dot is never one; else

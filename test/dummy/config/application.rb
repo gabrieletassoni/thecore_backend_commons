@@ -38,6 +38,9 @@ module Dummy
     config.eager_load = false
 
     initializer "dummy.preload_stubs", before: :run_load_hooks do
+      # In development they are autoloaded, as in a host: what is required here never reloads (BC-090).
+      next if Rails.env.development?
+
       require File.expand_path("../app/models/application_record", __dir__)
       # Defined before DefaultModuleRegistry's hook exists, as a model a host requires during boot:
       # it gets this gem's concerns from the catch-up (BC-063, BC-064).

@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_backend_commons
 
-- **ATOM**: thecore_backend_commons, release line 3 (3.21.0)
+- **ATOM**: thecore_backend_commons, release line 3 (3.21.1)
 - **Last full audit**: 2026-12-13 (3.18.0; Phase B fixes and coverage landed in 3.19.0)
 - **Seams**: [WebSocket connection authentication](#websocket-connection-authentication) · [Record-change messages](#record-change-messages) · [Web Push](#web-push) · [Solid Cable adapter and install generator](#solid-cable-adapter-and-install-generator) · [SMTP settings and tester](#smtp-settings-and-tester) · [Time zone aware attributes](#time-zone-aware-attributes) · [Default modules and base record concern](#default-modules-and-base-record-concern) · [Framework-imposed host config](#framework-imposed-host-config)
 
@@ -58,6 +58,7 @@ thecore-tracker-tracks' EventMachine client (`app/models/concerns/endpoints/trac
 | BC-013 | security | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-014 | host contract | confirmed | `test/channels/application_cable/jwt_decoder_test.rb` |
 | BC-015 | security | confirmed | `test/channels/application_cable/locked_user_test.rb` |
+| BC-090 | security | confirmed | `test/channels/connection_reload_test.rb` |
 
 
 **BC-001 The host's connection gets this authentication.** Given a host that defines
@@ -146,6 +147,12 @@ with both unset every JWT connection was rejected.
 `"Token is invalidated by new login"`) → rejected, even for a token the default would accept; it
 returns `nil` or an Array → rejected. `decode_jwt` never raises: any `StandardError` from the
 decoder becomes `nil`.
+
+**BC-090 The authentication survives a code reload.** Given development with reloading, when
+`Rails.application.reloader.reload!` rebuilds the host's `ApplicationCable::Connection`, then it includes
+`CableConnectionConcern` and is `identified_by :current_user` again (`to_prepare`). Fixed in 3.21.1
+([#46](https://github.com/gabrieletassoni/thecore_backend_commons/issues/46)): before it, WebSockets had
+no `current_user` until the server restarted.
 
 **BC-015 A locked user is refused and disconnected.** Given a user found by JWT or m2m token with
 `active_for_authentication?` false (thecore_auth_commons' `User`: `locked: true`), when it
@@ -885,7 +892,7 @@ draft of 2026-12-13.
 | `config/initializers/concern_cable_connection.rb` `defined?(::JsonWebToken)` (model_driven_api), until 3.16 | WebSocket connection authentication | B | replaced by the JWT decoder extension point `ThecoreBackendCommons.jwt_decoder` (`lib/thecore_backend_commons/jwt_decoder.rb`, default HS256 verify); default and registered decoder tested here (BC-012, BC-014); model_driven_api registers its `JsonWebToken.decode` in its Phase A (model_driven_api#9), released and taken by the hosts as a pair |
 | `config/initializers/concern_cable_connection.rb` `User.column_names.include?("access_token_digest")` / `("encrypted_access_token")` | WebSocket connection authentication | C | host contract: thecore-example-overrides' m2m columns (SHA-256 digest, legacy bcrypt), each optional; the Dummy app's `users` has neither, `test/channels/application_cable/m2m_token_test.rb` adds them per case: neither, only legacy, only digest, both (BC-008, BC-010; #43) |
 | `config/initializers/application_config.rb:5` `Rails.application.config.respond_to?(:assets)` | Framework-imposed host config | C | host contract: the host's asset pipeline (Sprockets for RailsAdmin, or none), no asset gem declared (thecore_generators#30); present and absent cases tested in `test/initializers/application_config_test.rb` (BC-070) |
-| `config/initializers/after_initialize.rb:5` `ApplicationCable::Connection` (unguarded: the host must define it) | WebSocket connection authentication | C | host contract: the host's `ApplicationCable::Connection`, into which `CableConnectionConcern` is included (BC-001); the Dummy app's `test/dummy/app/channels/application_cable/connection.rb`; kept a host contract (maintainer, 2026-12-13), thecore_generators writes both files |
+| `config/initializers/after_initialize.rb:4` `ApplicationCable::Connection` (unguarded: the host must define it) | WebSocket connection authentication | C | host contract: the host's `ApplicationCable::Connection`, into which `CableConnectionConcern` is included (BC-001); the Dummy app's `test/dummy/app/channels/application_cable/connection.rb`; kept a host contract (maintainer, 2026-12-13), thecore_generators writes both files |
 | `app/channels/activity_log_channel.rb:4`, `app/channels/push_notification_channel.rb:1` `ApplicationCable::Channel` (unguarded superclass) | Record-change messages, Web Push | C | host contract: the host's `ApplicationCable::Channel` (thecore_generators writes it); the Dummy app's `test/dummy/app/channels/application_cable/channel.rb` |
 | `config/initializers/default_module_registry.rb:8` `install!(ApplicationRecord)`, `lib/thecore_backend_commons/engine.rb:25` `ApplicationRecord.descendants`; `app/models/push_*.rb` `< ApplicationRecord` (unguarded) | Default modules and base record concern | C | host contract: the host's `ApplicationRecord` (`primary_abstract_class`); the Dummy app's `test/dummy/app/models/application_record.rb` |
 | `config.assets` stub in `test/dummy/config/application.rb` | (thecore_background_jobs' jobs monitor) | C | host contract: the host's asset pipeline, which Mission Control - Jobs configures unguarded at boot; settled by thecore_background_jobs (BGJ-010, every host has Sprockets through thecore_ui_rails_admin) |

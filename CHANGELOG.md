@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.21.1] - 2026-12-23
+
+### Fixed
+- After a development code reload the host's `ApplicationCable::Connection` keeps `CableConnectionConcern` (#46, BC-090): before, WebSockets lost their authentication (`current_user`) until the server restarted. It is included from `to_prepare`. Test and production never reload.
+
 ## [3.21.0] - 2026-12-14
 
 ### Changed
